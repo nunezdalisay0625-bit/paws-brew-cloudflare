@@ -136,7 +136,7 @@ export default {
    const input=await body(request);if(!input)return fail('Invalid order request.');
    const name=String(input.name||'').trim(),phone=normPhone(input.phone),methodChoice=String(input.method||'');
    if(name.length<2||name.length>100||!validPhone(phone)||!['Pickup','Delivery'].includes(methodChoice))return fail('Enter your name, a valid Philippine mobile number, and pickup or delivery.');
-   const address=String(input.address||'').trim(),customerNotes=String(input.notes||'').trim(),promoCode=String(input.promoCode||'').trim().replace(/[\\s-]/g,'').toUpperCase(),raw=Array.isArray(input.items)?input.items:[];
+   const address=String(input.address||'').trim(),customerNotes=String(input.notes||'').trim(),promoCode=String(input.promoCode||'').trim().replace(/[\s-]/g,'').toUpperCase(),raw=Array.isArray(input.items)?input.items:[];
    if(!raw.length||raw.length>40)return fail('Your cart is empty or contains too many items.');
    const items=[];for(const item of raw){const itemName=String(item.name||'').trim(),price=MENU.get(itemName),quantity=Number(item.quantity);if(price===undefined||!Number.isInteger(quantity)||quantity<1||quantity>50)return fail('One or more order items are invalid. Refresh the menu and try again.');items.push({name:itemName,price,quantity});}
    if(methodChoice==='Delivery'&&!address)return fail('Please enter your complete delivery address.');
