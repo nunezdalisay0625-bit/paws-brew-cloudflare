@@ -566,7 +566,7 @@ function App() {
                         <div className="promo-code-field">
                           <label>Promo code<input value={promoCode} onChange={e => { setPromoCode(e.target.value); setPromoApplied(false); setPromoMessage(''); }} placeholder="Enter promo code" autoCapitalize="characters" /></label>
                           <button type="button" className="outline-btn" onClick={() => {
-                            const normalized = promoCode.trim().replace(/[\\s-]/g, '').toUpperCase();
+                            const normalized = promoCode.trim().replace(/[\s-]/g, '').toUpperCase();
                             if (normalized === 'RAINYPAWS') {
                               setPromoApplied(true);
                               setPromoMessage('Rainy Paws applied! Your delivery fee is free.');
