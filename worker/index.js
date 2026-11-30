@@ -136,11 +136,14 @@ export default {
    const input=await body(request);if(!input)return fail('Invalid order request.');
    const name=String(input.name||'').trim(),phone=normPhone(input.phone),methodChoice=String(input.method||'');
    if(name.length<2||name.length>100||!validPhone(phone)||!['Pickup','Delivery'].includes(methodChoice))return fail('Enter your name, a valid Philippine mobile number, and pickup or delivery.');
-   const address=String(input.address||'').trim(),notes=String(input.notes||'').trim(),raw=Array.isArray(input.items)?input.items:[];
+   const address=String(input.address||'').trim(),customerNotes=String(input.notes||'').trim(),promoCode=String(input.promoCode||'').trim().replace(/[\\s-]/g,'').toUpperCase(),raw=Array.isArray(input.items)?input.items:[];
    if(!raw.length||raw.length>40)return fail('Your cart is empty or contains too many items.');
    const items=[];for(const item of raw){const itemName=String(item.name||'').trim(),price=MENU.get(itemName),quantity=Number(item.quantity);if(price===undefined||!Number.isInteger(quantity)||quantity<1||quantity>50)return fail('One or more order items are invalid. Refresh the menu and try again.');items.push({name:itemName,price,quantity});}
    if(methodChoice==='Delivery'&&!address)return fail('Please enter your complete delivery address.');
-   const subtotal=items.reduce((sum,x)=>sum+x.price*x.quantity,0),deliveryFee=methodChoice==='Delivery'?75:0,total=subtotal+deliveryFee;
+   if(promoCode&&!(methodChoice==='Delivery'&&promoCode==='RAINYPAWS'))return fail('That promo code is not valid for this order.');
+   const promoApplied=methodChoice==='Delivery'&&promoCode==='RAINYPAWS';
+   const notes=customerNotes+(promoApplied?(customerNotes?'\\n':'')+'Promo applied: RAINY PAWS (free delivery)':'');
+   const subtotal=items.reduce((sum,x)=>sum+x.price*x.quantity,0),deliveryFee=methodChoice==='Delivery'&&!promoApplied?75:0,total=subtotal+deliveryFee;
    const id=uuid(),orderReference='PB-'+Date.now().toString(36).toUpperCase(),createdAt=stamp();
    await env.DB.prepare('INSERT INTO paws_brew_orders (id,order_reference,name,phone,method,address,notes,items_json,subtotal,delivery_fee,total,status,payment_method,payment_status,gcash_reference_number,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,\'pending_confirmation\',\'GCash\',\'awaiting_reference\',\'\',?)').bind(id,orderReference,name,phone,methodChoice,address,notes,JSON.stringify(items),subtotal,deliveryFee,total,createdAt).run();
    scheduleStaffNotification(ctx,env,{title:'New Paws & Brew order',body:name+' · '+methodChoice+' · '+orderReference,data:{url:'/staff',type:'order'}});
