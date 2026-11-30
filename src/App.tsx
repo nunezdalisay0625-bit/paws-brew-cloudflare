@@ -133,6 +133,9 @@ function App() {
   const [orderSending, setOrderSending] = useState(false);
   const [orderSubmitted, setOrderSubmitted] = useState(false);
   const [orderError, setOrderError] = useState('');
+  const [promoCode, setPromoCode] = useState('');
+  const [promoApplied, setPromoApplied] = useState(false);
+  const [promoMessage, setPromoMessage] = useState('');
   const [orderReference, setOrderReference] = useState('');
   const [paymentOrder, setPaymentOrder] = useState<{
     orderId: string;
@@ -173,7 +176,7 @@ function App() {
 
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
   const subtotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
-  const deliveryFee = orderForm.method === 'Delivery' ? 75 : 0;
+  const deliveryFee = orderForm.method === 'Delivery' && !promoApplied ? 75 : 0;
   const orderTotal = subtotal + deliveryFee;
 
   function addToCart(name: string, price: number) {
@@ -200,6 +203,7 @@ function App() {
     setOrderError('');
     try {
       const response = await api.post('/api/orders', {
+        promoCode: promoApplied ? promoCode : '',
         ...orderForm,
         items: cart.map(item => ({ name: item.name, price: item.price, quantity: item.quantity })),
         subtotal,
@@ -550,7 +554,7 @@ function App() {
                       <label>Mobile number for SMS confirmation<input required type="tel"  value={orderForm.phone} onChange={e => setOrderForm({ ...orderForm, phone: e.target.value })} placeholder="09XX XXX XXXX" /></label>
                       <div className="fulfillment-options">
                         <label className={orderForm.method === 'Pickup' ? 'fulfillment-option selected' : 'fulfillment-option'}>
-                          <input type="radio" name="fulfillment" value="Pickup" checked={orderForm.method === 'Pickup'} onChange={() => setOrderForm({ ...orderForm, method: 'Pickup', address: '' })} />
+                          <input type="radio" name="fulfillment" value="Pickup" checked={orderForm.method === 'Pickup'} onChange={() => { setOrderForm({ ...orderForm, method: 'Pickup', address: '' }); setPromoApplied(false); setPromoMessage(''); }} />
                           <Store size={19} /><span><b>Pickup</b><small>Collect at Paws & Brew</small></span>
                         </label>
                         <label className={orderForm.method === 'Delivery' ? 'fulfillment-option selected' : 'fulfillment-option'}>
@@ -559,12 +563,28 @@ function App() {
                         </label>
                       </div>
                       {orderForm.method === 'Delivery' && (
+                        <div className="promo-code-field">
+                          <label>Promo code<input value={promoCode} onChange={e => { setPromoCode(e.target.value); setPromoApplied(false); setPromoMessage(''); }} placeholder="Enter promo code" autoCapitalize="characters" /></label>
+                          <button type="button" className="outline-btn" onClick={() => {
+                            const normalized = promoCode.trim().replace(/[\\s-]/g, '').toUpperCase();
+                            if (normalized === 'RAINYPAWS') {
+                              setPromoApplied(true);
+                              setPromoMessage('Rainy Paws applied! Your delivery fee is free.');
+                            } else {
+                              setPromoApplied(false);
+                              setPromoMessage(promoCode.trim() ? 'That promo code is not valid.' : 'Enter a promo code first.');
+                            }
+                          }}>Apply</button>
+                          {promoMessage && <small className={promoApplied ? 'promo-success' : 'promo-error'}>{promoMessage}</small>}
+                        </div>
+                      )}
+                      {orderForm.method === 'Delivery' && (
                         <label>Complete delivery address<input required value={orderForm.address} onChange={e => setOrderForm({ ...orderForm, address: e.target.value })} placeholder="House number, street, barangay, landmark" /></label>
                       )}
                       <label>Order notes (optional)<textarea rows={2} value={orderForm.notes} onChange={e => setOrderForm({ ...orderForm, notes: e.target.value })} placeholder="Special instructions or preferences" /></label>
                       <div className="order-totals">
                         <div><span>Subtotal</span><b>₱{subtotal}</b></div>
-                        <div><span>Delivery fee</span><b>{deliveryFee ? `₱${deliveryFee}` : '₱0'}</b></div>
+                        <div><span>Delivery fee</span><b>{promoApplied && orderForm.method === 'Delivery' ? <><s>₱75</s> ₱0</> : deliveryFee ? `₱${deliveryFee}` : '₱0'}</b></div>
                         <div className="grand-total"><span>Estimated total</span><b>₱{orderTotal}</b></div>
                       </div>
                       <p className="confirmation-note">Your order is a request only. Please wait for our SMS confirmation before considering it accepted. We will confirm item availability and the final amount.</p>
