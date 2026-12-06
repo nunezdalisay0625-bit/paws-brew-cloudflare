@@ -153,7 +153,6 @@ function App() {
       setOrderReference(savedOrderReference);
       setOrderConfirmation({ orderReference: savedOrderReference, name: orderForm.name, phone: orderForm.phone, method: orderForm.method, address: orderForm.address, notes: orderForm.notes, items: cart.map(item => ({ ...item })), subtotal });
       setOrderSubmitted(true);
-      setOrderDetailsCopied(false);
       setCart([]);
     } catch (error) {
       setOrderError(error instanceof Error && error.message
