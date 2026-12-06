@@ -13,7 +13,6 @@ import {
   Minus,
   Truck,
   MessageCircle,
-  Copy,
   X,
 } from 'lucide-react';
 
@@ -95,7 +94,6 @@ function App() {
     address: string; notes: string; items: { name: string; price: number; quantity: number }[];
     subtotal: number;
   } | null>(null);
-  const [orderDetailsCopied, setOrderDetailsCopied] = useState(false);
   const [orderForm, setOrderForm] = useState({
     name: '',
     phone: '',
@@ -425,18 +423,10 @@ function App() {
               <div className="success-state">
                 <CheckCircle2 size={48} />
                 <h2>Your order number is ready!</h2>
-                <p>Thank you, {orderConfirmation?.name || orderForm.name}. Please save this order number and send your order details to the Paws & Brew Facebook page.</p>
+                <p>Thank you, {orderConfirmation?.name || orderForm.name}. Your order request has been received.</p>
                 <div className="order-reference-card"><span>YOUR ORDER NUMBER</span><strong>{orderConfirmation?.orderReference || orderReference}</strong></div>
-                <p className="confirmation-note">Your order is not yet confirmed. We'll check item availability and, for deliveries, confirm the delivery fee and final total first. Once you agree to the delivery charge and final total, our staff will send the GCash QR code through Facebook.</p>
-                <button className="primary-btn" type="button" onClick={async () => {
-                  const details = orderConfirmation;
-                  if (!details) return;
-                  const message = ['Hello Paws & Brew! I would like to confirm this order.','Order number: ' + details.orderReference,'Name: ' + details.name,'Mobile: ' + details.phone,'Order type: ' + details.method,details.method === 'Delivery' ? 'Delivery address: ' + details.address : '','Items:',...details.items.map(item => item.quantity + ' x ' + item.name + ' — ₱' + (item.price * item.quantity)),'Subtotal: ₱' + details.subtotal,details.method === 'Delivery' ? 'Please confirm the delivery fee and final total.' : 'Please confirm the final total.',details.notes ? 'Notes: ' + details.notes : ''].filter(Boolean).join('\n');
-                  try { await navigator.clipboard.writeText(message); setOrderDetailsCopied(true); }
-                  catch { setOrderError('Copy was blocked by your browser. Please note your order number and send your order details to us in Messenger.'); }
-                }}><Copy size={17} /> {orderDetailsCopied ? 'Order details copied' : 'Copy order details'}</button>
-                <a className="primary-btn messenger-order-btn" href={FACEBOOK} target="_blank" rel="noreferrer"><MessageCircle size={18} /> Continue to Facebook</a>
-                <p className="modal-sub">On our Facebook page, tap Message, paste the copied order details into the chat, and tap Send.</p>
+                <p className="confirmation-note">Your order is not yet confirmed. Tap below to message us. Our team will confirm item availability, your delivery charge, and the final amount to pay. We’ll send the GCash QR code once the total is agreed.</p>
+                <a className="primary-btn messenger-order-btn" href={FACEBOOK} target="_blank" rel="noreferrer"><MessageCircle size={18} /> Message us to confirm delivery fee & total</a>
                 <button className="text-btn" onClick={() => setOrderOpen(false)}>Close</button>
               </div>
             )}
