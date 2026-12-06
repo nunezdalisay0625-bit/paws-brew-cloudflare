@@ -13,15 +13,13 @@ const normPhone=v=>String(v||'').replace(/[\s()-]/g,'');
 const validPhone=v=>/^09\d{9}$/.test(v)||/^639\d{9}$/.test(v)||/^\+639\d{9}$/.test(v);
 const uuid=()=>crypto.randomUUID();
 const stamp=()=>new Date().toISOString();
-const mapOrder=r=>({...r,orderReference:r.order_reference,items:JSON.parse(r.items_json||'[]'),deliveryFee:r.delivery_fee,paymentMethod:r.payment_method,paymentStatus:r.payment_status,gcashReferenceNumber:r.gcash_reference_number,paymentReferenceSubmittedAt:r.payment_reference_submitted_at,paymentVerifiedAt:r.payment_verified_at,createdAt:r.created_at});
+const mapOrder=r=>({...r,orderReference:r.order_reference,items:JSON.parse(r.items_json||'[]'),deliveryFee:r.delivery_fee,paymentMethod:r.payment_method,paymentStatus:r.payment_status,gcashReferenceNumber:r.gcash_reference_number,paymentReferenceSubmittedAt:r.payment_reference_submitted_at,paymentVerifiedAt:r.payment_verified_at,deliveryZone:r.delivery_zone,createdAt:r.created_at});
 const mapReservation=r=>({...r,pets:!!r.pets,createdAt:r.created_at});
 const encoder=new TextEncoder();
 const sessionCookieName='pb_staff_session';
 const sessionLifetimeSeconds=43200;
-function staffAllowlist(env){
- const emails=(env.ORDER_ADMIN_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
- emails.push('nikka.lizardo@gmail.com','nunezdalisay0625@gmail.com','vanessajuliar@gmail.com','ronatayjane@gmail.com','glennonsamarcheung@gmail.com');
- return new Set(emails);
+function staffAllowlist(){
+ return new Set(['nikka.lizardo@gmail.com','nunezdalisay0625@gmail.com']);
 }
 async function passwordDigest(value){
  const key=await crypto.subtle.importKey('raw',encoder.encode(value),'PBKDF2',false,['deriveBits']);
@@ -57,7 +55,7 @@ async function staffUser(request,env){
    return null;
   }
   const email=String(row.email||'').trim().toLowerCase();
-  if(!staffAllowlist(env).has(email))return null;
+  if(!staffAllowlist().has(email))return null;
   return {email,name:email.split('@')[0]};
  }catch{return null;}
 }
@@ -171,6 +169,7 @@ export default {
     return json({ok:true,enabled:true});
    }
    if(path==='/api/staff/orders'&&method==='GET'){
+    try{await env.DB.prepare('ALTER TABLE paws_brew_orders ADD COLUMN delivery_zone TEXT').run();}catch(error){if(!String(error).toLowerCase().includes('duplicate column'))throw error;}
     const {results=[]}=await env.DB.prepare('SELECT * FROM paws_brew_orders ORDER BY created_at DESC LIMIT 500').all();return json({orders:results.map(mapOrder),nextToken:null});
    }
    if(path==='/api/staff/reservations'&&method==='GET'){
@@ -178,15 +177,17 @@ export default {
    }
    const deliveryFeeRoute=path.match(/^\/api\/staff\/orders\/([^/]+)\/delivery-fee$/);
    if(deliveryFeeRoute&&method==='PUT'){
-    const input=await body(request)||{},fee=Number(input.deliveryFee);
+    const input=await body(request)||{},fee=Number(input.deliveryFee),zone=String(input.deliveryZone||'');
     if(!Number.isInteger(fee)||fee<0||fee>10000)return fail('Enter a valid delivery fee.');
+    if(!['within_6km','beyond_6km'].includes(zone))return fail('Choose a valid delivery zone.');
+    try{await env.DB.prepare('ALTER TABLE paws_brew_orders ADD COLUMN delivery_zone TEXT').run();}catch(error){if(!String(error).toLowerCase().includes('duplicate column'))throw error;}
     const row=await env.DB.prepare('SELECT * FROM paws_brew_orders WHERE id=?').bind(deliveryFeeRoute[1]).first();
     if(!row)return fail('Order not found.',404);
     if(row.method!=='Delivery')return fail('A delivery fee can only be added to delivery orders.',409);
     if(row.payment_status==='verified')return fail('Payment has already been marked received.',409);
     const total=Number(row.subtotal||0)+fee;
-    await env.DB.prepare('UPDATE paws_brew_orders SET delivery_fee=?,total=?,payment_status=\'awaiting_payment\' WHERE id=?').bind(fee,total,deliveryFeeRoute[1]).run();
-    return json({ok:true,id:deliveryFeeRoute[1],deliveryFee:fee,total,paymentStatus:'awaiting_payment'});
+    await env.DB.prepare('UPDATE paws_brew_orders SET delivery_fee=?,delivery_zone=?,total=?,payment_status=\'awaiting_payment\' WHERE id=?').bind(fee,zone,total,deliveryFeeRoute[1]).run();
+    return json({ok:true,id:deliveryFeeRoute[1],deliveryFee:fee,deliveryZone:zone,total,paymentStatus:'awaiting_payment'});
    }
    const verify=path.match(/^\/api\/staff\/orders\/([^/]+)\/payment$/);
    if(verify&&method==='PUT'){
