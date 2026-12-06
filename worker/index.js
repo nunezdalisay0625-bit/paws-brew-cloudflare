@@ -184,7 +184,7 @@ export default {
     }
     const input=await body(request)||{},requestType=String(input.requestType||''),name=String(input.name||'').trim(),phone=normPhone(input.phone),date=String(input.date||''),time=String(input.time||''),location=String(input.location||'').trim(),details=String(input.details||'').trim(),guests=Number(input.guests||1);
     if(!['coffee_bar','bulk_order'].includes(requestType))return fail('Choose a valid service request type.');
-    if(name.length<2||!validPhone(phone)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)||location.length<3||details.length<3||!Number.isInteger(guests)||guests<1||guests>10000)return fail('Please check the customer name, mobile number, date, time, location, quantity, and request details.');
+    if(name.length<2||!validPhone(phone)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||location.length<3||details.length<3||!Number.isInteger(guests)||guests<1||guests>10000)return fail('Please check the customer name, mobile number, date, time, location, quantity, and request details.');
     const id=uuid(),created=stamp();
     await env.DB.prepare('INSERT INTO paws_brew_reservations (id,name,phone,date,time,guests,pets,notes,status,created_at,request_type,location,details) VALUES (?,?,?,?,?,?,0,?,?,?, ?,?,?)').bind(id,name,phone,date,time,guests,details,'pending',created,requestType,location,details).run();
     return json({ok:true,id,status:'pending',requestType},201);
