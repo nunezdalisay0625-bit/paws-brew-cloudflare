@@ -158,7 +158,7 @@ function App() {
     } catch (error) {
       setOrderError(error instanceof Error && error.message
         ? error.message
-        : 'We could not submit your order. Please try again or message us on Facebook.');
+        : 'We could not submit your order. Please try again or message us.');
     } finally {
       setOrderSending(false);
     }
@@ -296,7 +296,7 @@ function App() {
             <div>
               <span className="eyebrow">CRAVING SOMETHING?</span>
               <h3>Order straight from our menu.</h3>
-              <p>Choose your favorites and place a delivery request. We’ll confirm your delivery charge and final total with you on Facebook before payment.</p>
+              <p>Choose your favorites and place a delivery request. We’ll confirm your delivery charge and final total with you before payment.</p>
             </div>
             <div className="order-callout-actions">
               <button className="primary-btn" onClick={() => { setOrderOpen(true); setOrderSubmitted(false); }}>
@@ -321,7 +321,7 @@ function App() {
               Enjoy good food, great coffee, and refreshing cocktails straight at home. We also offer a coffee and cocktail bar for birthdays, parties, and all your special occasions.
             </p>
             <a className="primary-btn" href={FACEBOOK} target="_blank" rel="noreferrer">
-              <MessageCircle size={18} /> Chat with us on Facebook <ArrowRight size={18} />
+              <MessageCircle size={18} /> Message us <ArrowRight size={18} />
             </a>
           </div>
         </section>
@@ -355,7 +355,7 @@ function App() {
         <img src="/resources/paws-and-brew-logo.png" alt="" />
         <p>Good coffee. Good food. Happier paws.</p>
         <a href={FACEBOOK} target="_blank" rel="noreferrer">
-          Visit us on Facebook
+          Message us
         </a>
         <small>© {new Date().getFullYear()} Paws & Brew · San Pedro, Laguna</small>
       </footer>
@@ -370,7 +370,7 @@ function App() {
               <>
                 <span className="eyebrow dark"><ShoppingCart size={15} /> PAWS & BREW ONLINE ORDERING</span>
                 <h2 id="order-title">Your order</h2>
-                <p className="modal-sub">Add items from the menu and submit your delivery request. Our team will confirm availability, the delivery charge, and your final total on Facebook.</p>
+                <p className="modal-sub">Add items from the menu and submit your delivery request. Our team will confirm availability, the delivery charge, and your final total with you.</p>
                 {cart.length === 0 ? (
                   <div className="empty-cart">
                     <ShoppingCart size={32} />
@@ -403,7 +403,7 @@ function App() {
                       {orderForm.method === 'Delivery' && (
                         <>
                           <label>Complete delivery address<input required value={orderForm.address} onChange={e => setOrderForm({ ...orderForm, address: e.target.value })} placeholder="House number, street, subdivision, barangay, landmark" /></label>
-                          <p className="delivery-quote">Please provide your complete address. We’ll check the distance; orders beyond 6 km may be handled by a third-party delivery service. The delivery fee will be confirmed on Facebook before payment.</p>
+                          <p className="delivery-quote">Please provide your complete address. We’ll check the distance; orders beyond 6 km may be handled by a third-party delivery service. The delivery fee will be confirmed with you before payment.</p>
                         </>
                       )}
                       <label>Order notes (optional)<textarea rows={2} value={orderForm.notes} onChange={e => setOrderForm({ ...orderForm, notes: e.target.value })} placeholder="Special instructions or preferences" /></label>
@@ -412,9 +412,9 @@ function App() {
                         <div><span>Delivery fee</span><b>{orderForm.method === 'Delivery' ? 'To be confirmed' : '₱0'}</b></div>
                         <div className="grand-total"><span>Subtotal before delivery</span><b>₱{orderTotal}</b></div>
                       </div>
-                      <p className="confirmation-note">Submit your delivery request to receive an order number. Our staff will confirm availability, delivery charge, and final total through our Facebook page, then send the GCash QR code. Please pay only after the final amount is confirmed.</p>
+                      <p className="confirmation-note">Submit your delivery request to receive an order number. Our staff will confirm availability, delivery charge, and final total with you, then send the GCash QR code. Please pay only after the final amount is confirmed.</p>
                       {orderError && <p className="form-error">{orderError} <a href={FACEBOOK} target="_blank" rel="noreferrer">Message us</a></p>}
-                      <button className="primary-btn submit-btn" disabled={orderSending}>{orderSending ? 'Submitting order…' : 'Submit order & continue to Facebook'} <ArrowRight size={18} /></button>
+                      <button className="primary-btn submit-btn" disabled={orderSending}>{orderSending ? 'Submitting order…' : 'Submit order request'} <ArrowRight size={18} /></button>
                     </form>
                   </>
                 )}
