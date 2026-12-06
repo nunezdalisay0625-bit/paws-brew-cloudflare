@@ -450,7 +450,6 @@ function App() {
                         <>
                           <label>Complete delivery address<input required value={orderForm.address} onChange={e => { setOrderForm({ ...orderForm, address: e.target.value }); setPromoApplied(false); }} placeholder="House number, street, subdivision, barangay, landmark" /></label>
                           <p className="delivery-quote">We'll check your address and confirm the delivery fee with you on Messenger before you pay.</p>
-</b>. We will verify the address and final delivery fee before confirming your order.</p>}
                         </>
                       )}
                       <label>Order notes (optional)<textarea rows={2} value={orderForm.notes} onChange={e => setOrderForm({ ...orderForm, notes: e.target.value })} placeholder="Special instructions or preferences" /></label>
