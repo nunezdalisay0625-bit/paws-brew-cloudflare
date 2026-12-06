@@ -404,7 +404,7 @@ function App() {
                       </div>
                       {orderForm.method === 'Delivery' && (
                         <>
-                          <label>Complete delivery address<input required value={orderForm.address} onChange={e => { setOrderForm({ ...orderForm, address: e.target.value }); setPromoApplied(false); }} placeholder="House number, street, subdivision, barangay, landmark" /></label>
+                          <label>Complete delivery address<input required value={orderForm.address} onChange={e => setOrderForm({ ...orderForm, address: e.target.value })} placeholder="House number, street, subdivision, barangay, landmark" /></label>
                           <p className="delivery-quote">Please provide your complete address. We’ll check the distance; orders beyond 6 km may be handled by a third-party delivery service. The delivery fee will be confirmed on Facebook before payment.</p>
                         </>
                       )}
