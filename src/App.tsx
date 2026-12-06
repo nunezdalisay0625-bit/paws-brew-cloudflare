@@ -6,21 +6,18 @@ import {
   CheckCircle2,
   Clock3,
   Coffee,
-  MapPin,
   PawPrint,
   ShoppingBag,
   ShoppingCart,
   Plus,
   Minus,
   Truck,
-  Store,
   MessageCircle,
   Copy,
   X,
 } from 'lucide-react';
 
 const FACEBOOK = 'https://www.facebook.com/share/19q1P79xy7/';
-const MESSENGER = 'https://m.me/pawsandbrewpolangui';
 
 const menu: Array<{ category: string; note?: string; items: [string, number][] }> = [
   {
@@ -92,9 +89,6 @@ function App() {
   const [orderSending, setOrderSending] = useState(false);
   const [orderSubmitted, setOrderSubmitted] = useState(false);
   const [orderError, setOrderError] = useState('');
-  const [promoCode, setPromoCode] = useState('');
-  const [promoApplied, setPromoApplied] = useState(false);
-  const [promoMessage, setPromoMessage] = useState('');
   const [orderReference, setOrderReference] = useState('');
   const [orderConfirmation, setOrderConfirmation] = useState<{
     orderReference: string; name: string; phone: string; method: string;
@@ -105,7 +99,7 @@ function App() {
   const [orderForm, setOrderForm] = useState({
     name: '',
     phone: '',
-    method: 'Pickup',
+    method: 'Delivery',
     address: '',
     notes: '',
   });
@@ -147,7 +141,6 @@ function App() {
     setOrderError('');
     try {
       const response = await api.post('/api/orders', {
-        promoCode: promoApplied ? promoCode : '',
         ...orderForm,
         items: cart.map(item => ({ name: item.name, price: item.price, quantity: item.quantity })),
         subtotal,
@@ -198,7 +191,9 @@ function App() {
       </header>
 
       <main id="home">
-        <section className="hero hero-simple">
+        <section className="hero">
+          <img className="hero-photo" src="/resources/cafe-seating.jpg" alt="The original Paws & Brew Cafe seating area" />
+          <div className="hero-shade" />
           <div className="hero-content">
             <div className="eyebrow">
               <PawPrint size={16} /> CAMELLA MILAN · SAN PEDRO, LAGUNA
@@ -209,7 +204,7 @@ function App() {
               <em>Happy paws.</em>
             </h1>
             <p>
-              Enjoy good food, freshly made coffee, and cocktails delivered straight to your home. We also bring our coffee and cocktail bar to your special occasions.
+              From our beginnings at the cafe to your home today, enjoy freshly made coffee, good food, and cocktails delivered with care. We also bring our coffee and cocktail bar to your special occasions.
             </p>
             <div className="hero-actions">
               <a className="primary-btn" href="#menu">
@@ -303,7 +298,7 @@ function App() {
             <div>
               <span className="eyebrow">CRAVING SOMETHING?</span>
               <h3>Order straight from our menu.</h3>
-              <p>Choose your favorites, then select pickup or nearby delivery. Delivery has a flat ₱75 fee.</p>
+              <p>Choose your favorites and place a delivery request. We’ll confirm your delivery charge and final total with you on Facebook before payment.</p>
             </div>
             <div className="order-callout-actions">
               <button className="primary-btn" onClick={() => { setOrderOpen(true); setOrderSubmitted(false); }}>
@@ -335,27 +330,10 @@ function App() {
 
         <section className="visit-section">
           <div className="visit-card">
-            <MapPin />
+            <Truck />
             <div>
-              <b>Find us</b>
-              <p>
-                <a
-                  className="map-link"
-                  href="https://www.google.com/maps/search/?api=1&query=Camella+Milan%2C+Cuyab%2C+San+Pedro%2C+Laguna%2C+Philippines"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Camella Milan, Cuyab, San Pedro, Laguna, Philippines
-                </a>
-                <a
-                  className="map-directions-link"
-                  href="https://www.google.com/maps/search/?api=1&query=Camella+Milan%2C+Cuyab%2C+San+Pedro%2C+Laguna%2C+Philippines"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Get directions <ArrowRight size={14} />
-                </a>
-              </p>
+              <b>Delivery arrangements</b>
+              <p>Nearby deliveries are arranged directly with our team. Orders beyond 6 km may require a third-party delivery service. We’ll confirm the delivery charge before you pay.</p>
             </div>
           </div>
           <div className="visit-card">
@@ -394,7 +372,7 @@ function App() {
               <>
                 <span className="eyebrow dark"><ShoppingCart size={15} /> PAWS & BREW ONLINE ORDERING</span>
                 <h2 id="order-title">Your order</h2>
-                <p className="modal-sub">Add items from the menu, then send your order request. We'll text you to confirm availability and the final details.</p>
+                <p className="modal-sub">Add items from the menu and submit your delivery request. Our team will confirm availability, the delivery charge, and your final total on Facebook.</p>
                 {cart.length === 0 ? (
                   <div className="empty-cart">
                     <ShoppingCart size={32} />
@@ -419,37 +397,15 @@ function App() {
                     </div>
                     <form onSubmit={submitOrder}>
                       <label>Full name<input required value={orderForm.name} onChange={e => setOrderForm({ ...orderForm, name: e.target.value })} placeholder="Your name" /></label>
-                      <label>Mobile number for SMS confirmation<input required type="tel"  value={orderForm.phone} onChange={e => setOrderForm({ ...orderForm, phone: e.target.value })} placeholder="09XX XXX XXXX" /></label>
-                      <div className="fulfillment-options">
-                        <label className={orderForm.method === 'Pickup' ? 'fulfillment-option selected' : 'fulfillment-option'}>
-                          <input type="radio" name="fulfillment" value="Pickup" checked={orderForm.method === 'Pickup'} onChange={() => { setOrderForm({ ...orderForm, method: 'Pickup', address: '' }); setPromoApplied(false); setPromoMessage(''); }} />
-                          <Store size={19} /><span><b>Pickup</b><small>Arrange a pickup time with us</small></span>
-                        </label>
-                        <label className={orderForm.method === 'Delivery' ? 'fulfillment-option selected' : 'fulfillment-option'}>
-                          <input type="radio" name="fulfillment" value="Delivery" checked={orderForm.method === 'Delivery'} onChange={() => setOrderForm({ ...orderForm, method: 'Delivery' })} />
-                          <Truck size={19} /><span><b>Delivery</b><small>We'll confirm the delivery fee with you in Messenger</small></span>
-                        </label>
+                      <label>Mobile number<input required type="tel" value={orderForm.phone} onChange={e => setOrderForm({ ...orderForm, phone: e.target.value })} placeholder="09XX XXX XXXX" /></label>
+                      <div className="delivery-only-note">
+                        <Truck size={19} />
+                        <span><b>Delivery only</b><small>Pickup is not available. We’ll confirm your delivery charge with you before payment.</small></span>
                       </div>
-                      {orderForm.method === 'Delivery' && (
-                        <div className="promo-code-field">
-                          <label>Promo code<input value={promoCode} onChange={e => { setPromoCode(e.target.value); setPromoApplied(false); setPromoMessage(''); }} placeholder="Enter promo code" autoCapitalize="characters" /></label>
-                          <button type="button" className="outline-btn" onClick={() => {
-                            const normalized = promoCode.trim().replace(/[\s-]/g, '').toUpperCase();
-                            if (normalized === 'RAINYPAWS') {
-                              setPromoApplied(true);
-                              setPromoMessage('Rainy Paws applied! Your delivery fee is free.');
-                            } else {
-                              setPromoApplied(false);
-                              setPromoMessage(promoCode.trim() ? 'That promo code is not valid.' : 'Enter a promo code first.');
-                            }
-                          }}>Apply</button>
-                          {promoMessage && <small className={promoApplied ? 'promo-success' : 'promo-error'}>{promoMessage}</small>}
-                        </div>
-                      )}
                       {orderForm.method === 'Delivery' && (
                         <>
                           <label>Complete delivery address<input required value={orderForm.address} onChange={e => { setOrderForm({ ...orderForm, address: e.target.value }); setPromoApplied(false); }} placeholder="House number, street, subdivision, barangay, landmark" /></label>
-                          <p className="delivery-quote">We'll check your address and confirm the delivery fee with you on Messenger before you pay.</p>
+                          <p className="delivery-quote">Please provide your complete address. We’ll check the distance; orders beyond 6 km may be handled by a third-party delivery service. The delivery fee will be confirmed on Facebook before payment.</p>
                         </>
                       )}
                       <label>Order notes (optional)<textarea rows={2} value={orderForm.notes} onChange={e => setOrderForm({ ...orderForm, notes: e.target.value })} placeholder="Special instructions or preferences" /></label>
@@ -458,9 +414,9 @@ function App() {
                         <div><span>Delivery fee</span><b>{orderForm.method === 'Delivery' ? 'To be confirmed' : '₱0'}</b></div>
                         <div className="grand-total"><span>Subtotal before delivery</span><b>₱{orderTotal}</b></div>
                       </div>
-                      <p className="confirmation-note">Submit your order to receive an order number. We'll confirm availability, delivery fee (if applicable), and final total through Facebook Messenger before sending your payment QR code.</p>
+                      <p className="confirmation-note">Submit your delivery request to receive an order number. Our staff will confirm availability, delivery charge, and final total through our Facebook page, then send the GCash QR code. Please pay only after the final amount is confirmed.</p>
                       {orderError && <p className="form-error">{orderError} <a href={FACEBOOK} target="_blank" rel="noreferrer">Message us</a></p>}
-                      <button className="primary-btn submit-btn" disabled={orderSending}>{orderSending ? 'Submitting order…' : 'Submit order request'} <ArrowRight size={18} /></button>
+                      <button className="primary-btn submit-btn" disabled={orderSending}>{orderSending ? 'Submitting order…' : 'Submit order & continue to Facebook'} <ArrowRight size={18} /></button>
                     </form>
                   </>
                 )}
@@ -469,9 +425,9 @@ function App() {
               <div className="success-state">
                 <CheckCircle2 size={48} />
                 <h2>Your order number is ready!</h2>
-                <p>Thank you, {orderConfirmation?.name || orderForm.name}. Please save this order number and send your order details to Paws & Brew on Messenger.</p>
+                <p>Thank you, {orderConfirmation?.name || orderForm.name}. Please save this order number and send your order details to the Paws & Brew Facebook page.</p>
                 <div className="order-reference-card"><span>YOUR ORDER NUMBER</span><strong>{orderConfirmation?.orderReference || orderReference}</strong></div>
-                <p className="confirmation-note">Your order is not yet confirmed. We'll check item availability and, for deliveries, confirm the delivery fee and final total first. Once you agree, we'll send your payment QR code.</p>
+                <p className="confirmation-note">Your order is not yet confirmed. We'll check item availability and, for deliveries, confirm the delivery fee and final total first. Once you agree to the delivery charge and final total, our staff will send the GCash QR code through Facebook.</p>
                 <button className="primary-btn" type="button" onClick={async () => {
                   const details = orderConfirmation;
                   if (!details) return;
@@ -479,8 +435,8 @@ function App() {
                   try { await navigator.clipboard.writeText(message); setOrderDetailsCopied(true); }
                   catch { setOrderError('Copy was blocked by your browser. Please note your order number and send your order details to us in Messenger.'); }
                 }}><Copy size={17} /> {orderDetailsCopied ? 'Order details copied' : 'Copy order details'}</button>
-                <a className="primary-btn messenger-order-btn" href={MESSENGER} target="_blank" rel="noreferrer"><MessageCircle size={18} /> Continue to Messenger</a>
-                <p className="modal-sub">In Messenger, paste the copied order details into the chat and tap Send.</p>
+                <a className="primary-btn messenger-order-btn" href={FACEBOOK} target="_blank" rel="noreferrer"><MessageCircle size={18} /> Continue to Facebook</a>
+                <p className="modal-sub">On our Facebook page, tap Message, paste the copied order details into the chat, and tap Send.</p>
                 <button className="text-btn" onClick={() => setOrderOpen(false)}>Close</button>
               </div>
             )}
