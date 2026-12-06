@@ -94,9 +94,6 @@ function App() {
   const [promoCode, setPromoCode] = useState('');
   const [promoApplied, setPromoApplied] = useState(false);
   const [promoMessage, setPromoMessage] = useState('');
-  const [deliveryQuote, setDeliveryQuote] = useState<{ distanceKm: number | null; fee: number | null; withinCamella: boolean; beyondRange: boolean; message: string } | null>(null);
-  const [deliveryQuoteLoading, setDeliveryQuoteLoading] = useState(false);
-  const [deliveryQuoteError, setDeliveryQuoteError] = useState('');
   const [orderReference, setOrderReference] = useState('');
   const [paymentOrder, setPaymentOrder] = useState<{
     orderId: string;
@@ -111,6 +108,7 @@ function App() {
     phone: '',
     method: 'Pickup',
     address: '',
+    deliveryZone: '',
     notes: '',
   });
   const categories = useMemo(
@@ -124,30 +122,9 @@ function App() {
 
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
   const subtotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
-  const deliveryFee = orderForm.method === 'Delivery' && !promoApplied ? (deliveryQuote?.fee ?? 0) : 0;
+  const zoneFees: Record<string, number> = { camella: 0, under2: 0, km2to4: 75, km4to6: 150 };
+  const deliveryFee = orderForm.method === 'Delivery' && !promoApplied ? (zoneFees[orderForm.deliveryZone] ?? 0) : 0;
   const orderTotal = subtotal + deliveryFee;
-
-  useEffect(() => {
-    if (orderForm.method !== 'Delivery') {
-      setDeliveryQuote(null); setDeliveryQuoteError(''); setDeliveryQuoteLoading(false); return;
-    }
-    const address = orderForm.address.trim();
-    if (address.length < 8) { setDeliveryQuote(null); setDeliveryQuoteError(''); return; }
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      setDeliveryQuoteLoading(true); setDeliveryQuoteError('');
-      try {
-        const response = await api.post('/api/delivery-quote', { address });
-        if (!cancelled) setDeliveryQuote(response.data);
-      } catch (error) {
-        if (!cancelled) {
-          setDeliveryQuote(null);
-          setDeliveryQuoteError(error instanceof Error ? error.message : 'We could not calculate this delivery distance. Please message us on Facebook.');
-        }
-      } finally { if (!cancelled) setDeliveryQuoteLoading(false); }
-    }, 650);
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [orderForm.method, orderForm.address]);
 
   function addToCart(name: string, price: number) {
     setCart(current => {
@@ -455,12 +432,12 @@ function App() {
                       <label>Mobile number for SMS confirmation<input required type="tel"  value={orderForm.phone} onChange={e => setOrderForm({ ...orderForm, phone: e.target.value })} placeholder="09XX XXX XXXX" /></label>
                       <div className="fulfillment-options">
                         <label className={orderForm.method === 'Pickup' ? 'fulfillment-option selected' : 'fulfillment-option'}>
-                          <input type="radio" name="fulfillment" value="Pickup" checked={orderForm.method === 'Pickup'} onChange={() => { setOrderForm({ ...orderForm, method: 'Pickup', address: '' }); setPromoApplied(false); setPromoMessage(''); }} />
+                          <input type="radio" name="fulfillment" value="Pickup" checked={orderForm.method === 'Pickup'} onChange={() => { setOrderForm({ ...orderForm, method: 'Pickup', address: '', deliveryZone: '' }); setPromoApplied(false); setPromoMessage(''); }} />
                           <Store size={19} /><span><b>Pickup</b><small>Arrange a pickup time with us</small></span>
                         </label>
                         <label className={orderForm.method === 'Delivery' ? 'fulfillment-option selected' : 'fulfillment-option'}>
                           <input type="radio" name="fulfillment" value="Delivery" checked={orderForm.method === 'Delivery'} onChange={() => setOrderForm({ ...orderForm, method: 'Delivery' })} />
-                          <Truck size={19} /><span><b>Delivery</b><small>Fee calculated by distance</small></span>
+                          <Truck size={19} /><span><b>Delivery</b><small>Choose your delivery zone</small></span>
                         </label>
                       </div>
                       {orderForm.method === 'Delivery' && (
@@ -480,23 +457,31 @@ function App() {
                         </div>
                       )}
                       {orderForm.method === 'Delivery' && (
-                        <label>Complete delivery address<input required value={orderForm.address} onChange={e => { setOrderForm({ ...orderForm, address: e.target.value }); setPromoApplied(false); }} placeholder="House number, street, subdivision, barangay, landmark" /></label>
-                        <div className="delivery-quote" aria-live="polite">
-                          {deliveryQuoteLoading && <span>Calculating delivery distance…</span>}
-                          {!deliveryQuoteLoading && deliveryQuote && <><b>{deliveryQuote.message}</b>{deliveryQuote.distanceKm !== null && <small>Estimated driving distance: {deliveryQuote.distanceKm.toFixed(1)} km</small>}</>}
-                          {!deliveryQuoteLoading && deliveryQuoteError && <span className="delivery-quote-error">{deliveryQuoteError}</span>}
-                          {!deliveryQuote && !deliveryQuoteLoading && !deliveryQuoteError && <span>Enter your address to calculate your delivery fee.</span>}
-                        </div>
+                        <>
+                          <label>Complete delivery address<input required value={orderForm.address} onChange={e => { setOrderForm({ ...orderForm, address: e.target.value }); setPromoApplied(false); }} placeholder="House number, street, subdivision, barangay, landmark" /></label>
+                          <label>Delivery distance zone
+                            <select required value={orderForm.deliveryZone} onChange={e => setOrderForm({ ...orderForm, deliveryZone: e.target.value })}>
+                              <option value="">Select your delivery zone</option>
+                              <option value="camella">Within Camella Milan — FREE</option>
+                              <option value="under2">Up to 2 km — FREE</option>
+                              <option value="km2to4">Over 2 km to 4 km — ₱75</option>
+                              <option value="km4to6">Over 4 km to 6 km — ₱150</option>
+                              <option value="over6">Beyond 6 km — Message us on Facebook</option>
+                            </select>
+                          </label>
+                          {orderForm.deliveryZone === 'over6' && <p className="delivery-quote-error">Please message us on Facebook to arrange delivery beyond 6 km.</p>}
+                          {orderForm.deliveryZone && orderForm.deliveryZone !== 'over6' && <p className="delivery-quote">Delivery fee: <b>₱{deliveryFee}</b>. We will verify the address and final delivery fee before confirming your order.</p>}
+                        </>
                       )}
                       <label>Order notes (optional)<textarea rows={2} value={orderForm.notes} onChange={e => setOrderForm({ ...orderForm, notes: e.target.value })} placeholder="Special instructions or preferences" /></label>
                       <div className="order-totals">
                         <div><span>Subtotal</span><b>₱{subtotal}</b></div>
-                        <div><span>Delivery fee</span><b>{promoApplied && orderForm.method === 'Delivery' ? '₱0 (promo)' : deliveryQuote?.beyondRange ? 'Contact us' : deliveryQuote ? `₱${deliveryFee}` : 'Calculating…'}</b></div>
+                        <div><span>Delivery fee</span><b>{promoApplied && orderForm.method === 'Delivery' ? '₱0 (promo)' : orderForm.deliveryZone === 'over6' ? 'Contact us' : orderForm.deliveryZone ? `₱${deliveryFee}` : 'Select zone'}</b></div>
                         <div className="grand-total"><span>Estimated total</span><b>₱{orderTotal}</b></div>
                       </div>
                       <p className="confirmation-note">Your order is a request only. Please wait for our SMS confirmation before considering it accepted. We will confirm item availability and the final amount.</p>
                       {orderError && <p className="form-error">{orderError} <a href={FACEBOOK} target="_blank" rel="noreferrer">Message us</a></p>}
-                      <button className="primary-btn submit-btn" disabled={orderSending || (orderForm.method === 'Delivery' && (!deliveryQuote || deliveryQuoteLoading || deliveryQuote.beyondRange || !!deliveryQuoteError))}>{orderSending ? 'Submitting order…' : 'Submit order request'} <ArrowRight size={18} /></button>
+                      <button className="primary-btn submit-btn" disabled={orderSending || (orderForm.method === 'Delivery' && (!orderForm.deliveryZone || orderForm.deliveryZone === 'over6'))}>{orderSending ? 'Submitting order…' : 'Submit order request'} <ArrowRight size={18} /></button>
                     </form>
                   </>
                 )}
