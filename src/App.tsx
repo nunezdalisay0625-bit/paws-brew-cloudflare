@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import StaffDashboard from './StaffDashboard';
-import PaymentInstructions from './PaymentInstructions';
 import { api } from './lib/api';
 import {
   ArrowRight,
@@ -19,7 +18,8 @@ import {
   X,
 } from 'lucide-react';
 
-const FACEBOOK = 'https://www.facebook.com/share/18MMXp3Dra/';
+const FACEBOOK = 'https://www.facebook.com/share/19q1P79xy7/';
+const MESSENGER = 'https://m.me/pawsandbrewpolangui';
 
 const menu: Array<{ category: string; note?: string; items: [string, number][] }> = [
   {
@@ -95,20 +95,17 @@ function App() {
   const [promoApplied, setPromoApplied] = useState(false);
   const [promoMessage, setPromoMessage] = useState('');
   const [orderReference, setOrderReference] = useState('');
-  const [paymentOrder, setPaymentOrder] = useState<{
-    orderId: string;
-    orderReference: string;
-    total: number;
-    name: string;
-    phone: string;
-    method: string;
+  const [orderConfirmation, setOrderConfirmation] = useState<{
+    orderReference: string; name: string; phone: string; method: string;
+    address: string; notes: string; items: { name: string; price: number; quantity: number }[];
+    subtotal: number;
   } | null>(null);
+  const [orderDetailsCopied, setOrderDetailsCopied] = useState(false);
   const [orderForm, setOrderForm] = useState({
     name: '',
     phone: '',
     method: 'Pickup',
     address: '',
-    deliveryZone: '',
     notes: '',
   });
   const categories = useMemo(
@@ -122,9 +119,8 @@ function App() {
 
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
   const subtotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
-  const zoneFees: Record<string, number> = { camella: 0, under2: 0, km2to4: 75, km4to6: 150 };
-  const deliveryFee = orderForm.method === 'Delivery' && !promoApplied ? (zoneFees[orderForm.deliveryZone] ?? 0) : 0;
-  const orderTotal = subtotal + deliveryFee;
+  const deliveryFee = 0;
+  const orderTotal = subtotal;
 
   function addToCart(name: string, price: number) {
     setCart(current => {
@@ -163,15 +159,9 @@ function App() {
         throw new Error('The saved order did not return its payment details. Please contact Paws & Brew before submitting again.');
       }
       setOrderReference(savedOrderReference);
-      setPaymentOrder({
-        orderId: savedOrderId,
-        orderReference: savedOrderReference,
-        total: Number(response.data?.total ?? orderTotal),
-        name: orderForm.name,
-        phone: orderForm.phone,
-        method: orderForm.method,
-      });
-      setOrderOpen(false);
+      setOrderConfirmation({ orderReference: savedOrderReference, name: orderForm.name, phone: orderForm.phone, method: orderForm.method, address: orderForm.address, notes: orderForm.notes, items: cart.map(item => ({ ...item })), subtotal });
+      setOrderSubmitted(true);
+      setOrderDetailsCopied(false);
       setCart([]);
     } catch (error) {
       setOrderError(error instanceof Error && error.message
@@ -184,7 +174,6 @@ function App() {
 
   const normalizedPath = window.location.pathname.replace(/\/+$/, "") || "/";
   if (normalizedPath === "/staff" || normalizedPath === "/staff/index.html" || window.location.hash === "#staff") return <StaffDashboard />;
-  if (paymentOrder) return <PaymentInstructions order={paymentOrder} onBack={() => setPaymentOrder(null)} />;
 
   return (
     <div className="site-shell">
@@ -432,12 +421,12 @@ function App() {
                       <label>Mobile number for SMS confirmation<input required type="tel"  value={orderForm.phone} onChange={e => setOrderForm({ ...orderForm, phone: e.target.value })} placeholder="09XX XXX XXXX" /></label>
                       <div className="fulfillment-options">
                         <label className={orderForm.method === 'Pickup' ? 'fulfillment-option selected' : 'fulfillment-option'}>
-                          <input type="radio" name="fulfillment" value="Pickup" checked={orderForm.method === 'Pickup'} onChange={() => { setOrderForm({ ...orderForm, method: 'Pickup', address: '', deliveryZone: '' }); setPromoApplied(false); setPromoMessage(''); }} />
+                          <input type="radio" name="fulfillment" value="Pickup" checked={orderForm.method === 'Pickup'} onChange={() => { setOrderForm({ ...orderForm, method: 'Pickup', address: '' }); setPromoApplied(false); setPromoMessage(''); }} />
                           <Store size={19} /><span><b>Pickup</b><small>Arrange a pickup time with us</small></span>
                         </label>
                         <label className={orderForm.method === 'Delivery' ? 'fulfillment-option selected' : 'fulfillment-option'}>
                           <input type="radio" name="fulfillment" value="Delivery" checked={orderForm.method === 'Delivery'} onChange={() => setOrderForm({ ...orderForm, method: 'Delivery' })} />
-                          <Truck size={19} /><span><b>Delivery</b><small>Choose your delivery zone</small></span>
+                          <Truck size={19} /><span><b>Delivery</b><small>We'll confirm the delivery fee with you in Messenger</small></span>
                         </label>
                       </div>
                       {orderForm.method === 'Delivery' && (
@@ -459,29 +448,19 @@ function App() {
                       {orderForm.method === 'Delivery' && (
                         <>
                           <label>Complete delivery address<input required value={orderForm.address} onChange={e => { setOrderForm({ ...orderForm, address: e.target.value }); setPromoApplied(false); }} placeholder="House number, street, subdivision, barangay, landmark" /></label>
-                          <label>Delivery distance zone
-                            <select required value={orderForm.deliveryZone} onChange={e => setOrderForm({ ...orderForm, deliveryZone: e.target.value })}>
-                              <option value="">Select your delivery zone</option>
-                              <option value="camella">Within Camella Milan — FREE</option>
-                              <option value="under2">Up to 2 km — FREE</option>
-                              <option value="km2to4">Over 2 km to 4 km — ₱75</option>
-                              <option value="km4to6">Over 4 km to 6 km — ₱150</option>
-                              <option value="over6">Beyond 6 km — Message us on Facebook</option>
-                            </select>
-                          </label>
-                          {orderForm.deliveryZone === 'over6' && <p className="delivery-quote-error">Please message us on Facebook to arrange delivery beyond 6 km.</p>}
-                          {orderForm.deliveryZone && orderForm.deliveryZone !== 'over6' && <p className="delivery-quote">Delivery fee: <b>₱{deliveryFee}</b>. We will verify the address and final delivery fee before confirming your order.</p>}
+                          <p className="delivery-quote">We'll check your address and confirm the delivery fee with you on Messenger before you pay.</p>
+</b>. We will verify the address and final delivery fee before confirming your order.</p>}
                         </>
                       )}
                       <label>Order notes (optional)<textarea rows={2} value={orderForm.notes} onChange={e => setOrderForm({ ...orderForm, notes: e.target.value })} placeholder="Special instructions or preferences" /></label>
                       <div className="order-totals">
                         <div><span>Subtotal</span><b>₱{subtotal}</b></div>
-                        <div><span>Delivery fee</span><b>{promoApplied && orderForm.method === 'Delivery' ? '₱0 (promo)' : orderForm.deliveryZone === 'over6' ? 'Contact us' : orderForm.deliveryZone ? `₱${deliveryFee}` : 'Select zone'}</b></div>
-                        <div className="grand-total"><span>Estimated total</span><b>₱{orderTotal}</b></div>
+                        <div><span>Delivery fee</span><b>{orderForm.method === 'Delivery' ? 'To be confirmed' : '₱0'}</b></div>
+                        <div className="grand-total"><span>Subtotal before delivery</span><b>₱{orderTotal}</b></div>
                       </div>
-                      <p className="confirmation-note">Your order is a request only. Please wait for our SMS confirmation before considering it accepted. We will confirm item availability and the final amount.</p>
+                      <p className="confirmation-note">Submit your order to receive an order number. We'll confirm availability, delivery fee (if applicable), and final total through Facebook Messenger before sending your payment QR code.</p>
                       {orderError && <p className="form-error">{orderError} <a href={FACEBOOK} target="_blank" rel="noreferrer">Message us</a></p>}
-                      <button className="primary-btn submit-btn" disabled={orderSending || (orderForm.method === 'Delivery' && (!orderForm.deliveryZone || orderForm.deliveryZone === 'over6'))}>{orderSending ? 'Submitting order…' : 'Submit order request'} <ArrowRight size={18} /></button>
+                      <button className="primary-btn submit-btn" disabled={orderSending}>{orderSending ? 'Submitting order…' : 'Submit order request'} <ArrowRight size={18} /></button>
                     </form>
                   </>
                 )}
@@ -489,9 +468,19 @@ function App() {
             ) : (
               <div className="success-state">
                 <CheckCircle2 size={48} />
-                <h2>Order request received!</h2>
-                <p>Thank you, {orderForm.name}. Your order reference is <b>{orderReference || 'pending'}</b>. We will text {orderForm.phone} to confirm availability and the final total. Please wait for our SMS before heading over or expecting delivery.</p>
-                <a className="primary-btn" href={FACEBOOK} target="_blank" rel="noreferrer">Chat with us on Facebook</a>
+                <h2>Your order number is ready!</h2>
+                <p>Thank you, {orderConfirmation?.name || orderForm.name}. Please save this order number and send your order details to Paws & Brew on Messenger.</p>
+                <div className="order-reference-card"><span>YOUR ORDER NUMBER</span><strong>{orderConfirmation?.orderReference || orderReference}</strong></div>
+                <p className="confirmation-note">Your order is not yet confirmed. We'll check item availability and, for deliveries, confirm the delivery fee and final total first. Once you agree, we'll send your payment QR code.</p>
+                <button className="primary-btn" type="button" onClick={async () => {
+                  const details = orderConfirmation;
+                  if (!details) return;
+                  const message = ['Hello Paws & Brew! I would like to confirm this order.','Order number: ' + details.orderReference,'Name: ' + details.name,'Mobile: ' + details.phone,'Order type: ' + details.method,details.method === 'Delivery' ? 'Delivery address: ' + details.address : '','Items:',...details.items.map(item => item.quantity + ' x ' + item.name + ' — ₱' + (item.price * item.quantity)),'Subtotal: ₱' + details.subtotal,details.method === 'Delivery' ? 'Please confirm the delivery fee and final total.' : 'Please confirm the final total.',details.notes ? 'Notes: ' + details.notes : ''].filter(Boolean).join('\n');
+                  try { await navigator.clipboard.writeText(message); setOrderDetailsCopied(true); }
+                  catch { setOrderError('Copy was blocked by your browser. Please note your order number and send your order details to us in Messenger.'); }
+                }}><Copy size={17} /> {orderDetailsCopied ? 'Order details copied' : 'Copy order details'}</button>
+                <a className="primary-btn messenger-order-btn" href={MESSENGER} target="_blank" rel="noreferrer"><MessageCircle size={18} /> Continue to Messenger</a>
+                <p className="modal-sub">In Messenger, paste the copied order details into the chat and tap Send.</p>
                 <button className="text-btn" onClick={() => setOrderOpen(false)}>Close</button>
               </div>
             )}
