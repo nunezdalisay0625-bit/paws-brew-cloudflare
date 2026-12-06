@@ -37,7 +37,7 @@ const menu = [
     ],
   },
   {
-    category: 'Sparkling Drinks',
+    category: 'Fruit Soda',
     items: [
       ['Sparkling Blueberry', 69],
       ['Sparkling Lychee', 69],
@@ -55,73 +55,20 @@ const menu = [
     ],
   },
   {
-    category: 'Waffles & Sandwiches',
+    category: 'Bazaar Menu',
     items: [
       ['Chocolate Heaven Waffles', 149],
-      ['Classic Waffles', 79],
       ['Blueberry Waffles', 149],
       ['Strawberry Waffles', 149],
-      ['Ham & Cheese', 89],
-      ['Quesadilla', 105],
+      ['Cheesy Chicken Empanada', 105],
+      ['Nachos (Solo)', 90],
+      ['Nachos (Family)', 150],
       ['Chicken Wrap', 149],
-    ],
-  },
-  {
-    category: 'Pasta & Sharing Meals',
-    note: 'Pasta dishes are good for 2–3 persons.',
-    items: [
-      ['Italian Spaghetti', 180],
-      ['Creamy Carbonara', 180],
-      ['Pesto Pasta', 180],
-      ['Bihon-Canton with Bagnet', 150],
-    ],
-  },
-  {
-    category: 'Rice Meals',
-    items: [
-      ['Liempo Silog', 180],
-      ['Porkchop Silog', 149],
-      ['Boneless Chicken Silog', 149],
-      ['Skinless Longganisa Silog', 99],
-      ['Hotsilog', 99],
-      ['Tocilog', 99],
-      ['Bangsilog', 149],
-      ['Steamed Rice', 20],
-    ],
-  },
-  {
-    category: 'Snacks',
-    items: [
-      ['Chicken Strips', 180],
-      ['Chicken Poppers', 195],
-      ['Loaded Nachos', 180],
-      ['Loaded Fries', 90],
-      ['Empanada', 105],
-      ['Cheese Sticks', 100],
-      ['Potato Rolls', 100],
-      ['Tofu Rolls', 100],
-    ],
-  },
-  {
-    category: 'Pet Menu',
-    items: [
-      ['Pup Cup', 45],
-      ['Chicken Pasta', 65],
-      ['Liver Pasta', 65],
-      ['Mixed Veggies', 65],
-    ],
-  },
-  {
-    category: 'Cocktails',
-    items: [
-      ['Paw Sunrise', 75],
-      ['Paw Splash', 75],
-      ['Blueberry Mojito', 95],
-      ['Strawberry Mojito', 95],
-      ['Watermelon Mojito', 95],
-      ['Paws Rainbow', 95],
-      ['Paws Tropical Colada', 120],
-      ['Bottomless Tequila Mojito', 450],
+      ['Cheesy Beef Quesadilla (3 pcs)', 149],
+      ['Soft Tacos (3 pcs)', 149],
+      ['Mango Kani Salad Bowl', 169],
+      ['Waldorf Salad Bowl', 169],
+      ['Chicken Caesar Salad Bowl', 169],
     ],
   },
 ];
@@ -265,7 +212,7 @@ function App() {
           />
           <span>
             <strong>Paws & Brew</strong>
-            <small>GLEN'S RESORT · PET-FRIENDLY CAFE</small>
+            <small>CAMELLA MILAN · SAN PEDRO, LAGUNA</small>
           </span>
         </a>
         <nav>
@@ -295,7 +242,7 @@ function App() {
           <div className="hero-shade" />
           <div className="hero-content">
             <div className="eyebrow">
-              <PawPrint size={16} /> GLEN'S RESORT · POLANGUI, ALBAY
+              <PawPrint size={16} /> CAMELLA MILAN · SAN PEDRO, LAGUNA
             </div>
             <h1>
               Good coffee.
@@ -469,16 +416,15 @@ function App() {
               <p>
                 <a
                   className="map-link"
-                  href="https://www.google.com/maps/search/?api=1&query=Glen%27s+Resort%2C+Caimito+Street%2C+Purok+6%2C+Magurang%2C+Polangui%2C+Albay+4506%2C+Philippines"
+                  href="https://www.google.com/maps/search/?api=1&query=Camella+Milan%2C+Cuyab%2C+San+Pedro%2C+Laguna%2C+Philippines"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Glen's Resort, Caimito Street, Purok 6, Magurang, Polangui,
-                  Albay 4506, Philippines
+                  Camella Milan, Cuyab, San Pedro, Laguna, Philippines
                 </a>
                 <a
                   className="map-directions-link"
-                  href="https://www.google.com/maps/search/?api=1&query=Glen%27s+Resort%2C+Caimito+Street%2C+Purok+6%2C+Magurang%2C+Polangui%2C+Albay+4506%2C+Philippines"
+                  href="https://www.google.com/maps/search/?api=1&query=Camella+Milan%2C+Cuyab%2C+San+Pedro%2C+Laguna%2C+Philippines"
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -513,7 +459,7 @@ function App() {
         <a href={FACEBOOK} target="_blank" rel="noreferrer">
           Visit us on Facebook
         </a>
-        <small>© {new Date().getFullYear()} Paws & Brew · Glen's Resort</small>
+        <small>© {new Date().getFullYear()} Paws & Brew · Camella Milan, San Pedro, Laguna</small>
       </footer>
 
       {orderOpen && (
