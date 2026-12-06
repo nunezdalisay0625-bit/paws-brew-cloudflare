@@ -61,7 +61,7 @@ const menu = [
       ['Blueberry Waffles', 149],
       ['Strawberry Waffles', 149],
       ['Cheesy Chicken Empanada', 105],
-      ['Nachos (Solo)', 90],
+      ['Nachos (Solo)', 70],
       ['Nachos (Family)', 150],
       ['Chicken Wrap', 149],
       ['Cheesy Beef Quesadilla (3 pcs)', 149],
