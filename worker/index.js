@@ -87,24 +87,7 @@ function scheduleStaffNotification(ctx,env,notification){
  else task.catch(error=>console.error('Background push notification failed',error)); 
 } 
 async function body(request){try{return await request.json()}catch{return null}}
-async function calculateDeliveryQuote(address,env){
- const destination=String(address||'').trim();
- if(destination.length<8||destination.length>500)throw new Error('Please enter a complete delivery address.');
- if(/camella\s+milan/i.test(destination))return {distanceKm:null,fee:0,withinCamella:true,beyondRange:false,message:'Free delivery within Camella Milan.'};
- if(!env.GOOGLE_MAPS_API_KEY||!env.DELIVERY_ORIGIN_ADDRESS)throw new Error('The automatic delivery calculator is being configured. Please message us on Facebook to confirm delivery.');
- const response=await fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{
-  method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':env.GOOGLE_MAPS_API_KEY,'X-Goog-FieldMask':'routes.distanceMeters'},
-  body:JSON.stringify({origin:{address:env.DELIVERY_ORIGIN_ADDRESS},destination:{address:destination},travelMode:'DRIVE',routingPreference:'TRAFFIC_UNAWARE'})
- });
- if(!response.ok)throw new Error('We could not locate that delivery address. Please check it or message us on Facebook.');
- const result=await response.json(),meters=Number(result.routes?.[0]?.distanceMeters);
- if(!Number.isFinite(meters)||meters<=0)throw new Error('We could not calculate the route to that address. Please check it or message us on Facebook.');
- const distanceKm=meters/1000;
- if(distanceKm<=2)return {distanceKm,fee:0,withinCamella:false,beyondRange:false,message:'Free delivery within 2 km.'};
- if(distanceKm<=4)return {distanceKm,fee:75,withinCamella:false,beyondRange:false,message:'Delivery fee: ₱75.'};
- if(distanceKm<=6)return {distanceKm,fee:150,withinCamella:false,beyondRange:false,message:'Delivery fee: ₱150.'};
- return {distanceKm,fee:null,withinCamella:false,beyondRange:true,message:'This address is beyond our 6 km delivery area. Please message us on Facebook to arrange delivery.'};
-}
+
 export default {
  async fetch(request,env,ctx){
   const url=new URL(request.url),path=url.pathname,method=request.method;
@@ -146,11 +129,6 @@ export default {
    const user=await staffUser(request,env);
    return user?json({user}):fail('Staff access required. Please sign in.',401);
   }
-  if(path==='/api/delivery-quote'&&method==='POST'){
-    const input=await body(request)||{};
-    try{return json({ok:true,...await calculateDeliveryQuote(input.address,env)});}
-    catch(error){return fail(error instanceof Error?error.message:'Delivery distance could not be calculated.',503);}
-   }
    if(path==='/api/orders'&&method==='POST'){
    if(!env.DB)return fail('Online ordering is temporarily unavailable because the Pages D1 database binding DB is not configured.',503);
    const input=await body(request);if(!input)return fail('Invalid order request.');
@@ -163,13 +141,10 @@ export default {
    if(promoCode&&!(methodChoice==='Delivery'&&promoCode==='RAINYPAWS'))return fail('That promo code is not valid for this order.');
    const promoApplied=methodChoice==='Delivery'&&promoCode==='RAINYPAWS';
    const notes=customerNotes+(promoApplied?(customerNotes?'\\n':'')+'Promo applied: RAINY PAWS (free delivery)':'');
-   let calculatedQuote={fee:0,beyondRange:false};
-    if(methodChoice==='Delivery'){
-     try{calculatedQuote=await calculateDeliveryQuote(address,env);}
-     catch(error){return fail(error instanceof Error?error.message:'Delivery distance could not be calculated.',503);}
-     if(calculatedQuote.beyondRange)return fail('This address is beyond our 6 km delivery area. Please message Paws & Brew on Facebook to arrange delivery.',400);
-    }
-    const subtotal=items.reduce((sum,x)=>sum+x.price*x.quantity,0),deliveryFee=methodChoice==='Delivery'&&!promoApplied?Number(calculatedQuote.fee||0):0,total=subtotal+deliveryFee;
+   const zone=String(input.deliveryZone||'');
+    const zoneFees={camella:0,under2:0,km2to4:75,km4to6:150};
+    if(methodChoice==='Delivery'&&!Object.prototype.hasOwnProperty.call(zoneFees,zone))return fail(zone==='over6'?'Please message Paws & Brew on Facebook to arrange delivery beyond 6 km.':'Please select your delivery distance zone.');
+    const subtotal=items.reduce((sum,x)=>sum+x.price*x.quantity,0),deliveryFee=methodChoice==='Delivery'&&!promoApplied?zoneFees[zone]:0,total=subtotal+deliveryFee;
    const id=uuid(),orderReference='PB-'+Date.now().toString(36).toUpperCase(),createdAt=stamp();
    await env.DB.prepare('INSERT INTO paws_brew_orders (id,order_reference,name,phone,method,address,notes,items_json,subtotal,delivery_fee,total,status,payment_method,payment_status,gcash_reference_number,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,\'pending_confirmation\',\'GCash\',\'awaiting_reference\',\'\',?)').bind(id,orderReference,name,phone,methodChoice,address,notes,JSON.stringify(items),subtotal,deliveryFee,total,createdAt).run();
    scheduleStaffNotification(ctx,env,{title:'New Paws & Brew order',body:name+' · '+methodChoice+' · '+orderReference,data:{url:'/staff',type:'order'}});
