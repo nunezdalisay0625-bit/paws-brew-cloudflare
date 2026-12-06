@@ -22,7 +22,7 @@ import {
 
 const FACEBOOK = 'https://www.facebook.com/share/18MMXp3Dra/';
 
-const menu = [
+const menu: Array<{ category: string; note?: string; items: [string, number][] }> = [
   {
     category: 'Coffee',
     items: [
