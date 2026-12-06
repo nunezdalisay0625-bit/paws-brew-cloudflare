@@ -141,12 +141,9 @@ export default {
    if(promoCode&&!(methodChoice==='Delivery'&&promoCode==='RAINYPAWS'))return fail('That promo code is not valid for this order.');
    const promoApplied=methodChoice==='Delivery'&&promoCode==='RAINYPAWS';
    const notes=customerNotes+(promoApplied?(customerNotes?'\\n':'')+'Promo applied: RAINY PAWS (free delivery)':'');
-   const zone=String(input.deliveryZone||'');
-    const zoneFees={camella:0,under2:0,km2to4:75,km4to6:150};
-    if(methodChoice==='Delivery'&&!Object.prototype.hasOwnProperty.call(zoneFees,zone))return fail(zone==='over6'?'Please message Paws & Brew on Facebook to arrange delivery beyond 6 km.':'Please select your delivery distance zone.');
-    const subtotal=items.reduce((sum,x)=>sum+x.price*x.quantity,0),deliveryFee=methodChoice==='Delivery'&&!promoApplied?zoneFees[zone]:0,total=subtotal+deliveryFee;
+   const subtotal=items.reduce((sum,x)=>sum+x.price*x.quantity,0),deliveryFee=0,total=subtotal;
    const id=uuid(),orderReference='PB-'+Date.now().toString(36).toUpperCase(),createdAt=stamp();
-   await env.DB.prepare('INSERT INTO paws_brew_orders (id,order_reference,name,phone,method,address,notes,items_json,subtotal,delivery_fee,total,status,payment_method,payment_status,gcash_reference_number,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,\'pending_confirmation\',\'GCash\',\'awaiting_reference\',\'\',?)').bind(id,orderReference,name,phone,methodChoice,address,notes,JSON.stringify(items),subtotal,deliveryFee,total,createdAt).run();
+   await env.DB.prepare('INSERT INTO paws_brew_orders (id,order_reference,name,phone,method,address,notes,items_json,subtotal,delivery_fee,total,status,payment_method,payment_status,gcash_reference_number,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,\'pending_confirmation\',\'Manual QR\',?,?,?)').bind(id,orderReference,name,phone,methodChoice,address,notes,JSON.stringify(items),subtotal,deliveryFee,total,methodChoice==='Delivery'?'awaiting_delivery_fee':'awaiting_payment','',createdAt).run();
    scheduleStaffNotification(ctx,env,{title:'New Paws & Brew order',body:name+' · '+methodChoice+' · '+orderReference,data:{url:'/staff',type:'order'}});
    return json({ok:true,orderId:id,orderReference,total,status:'pending_confirmation',paymentStatus:'awaiting_reference'},201);
   }
@@ -182,16 +179,28 @@ export default {
    if(path==='/api/staff/reservations'&&method==='GET'){
     const {results=[]}=await env.DB.prepare('SELECT * FROM paws_brew_reservations ORDER BY created_at DESC LIMIT 500').all();return json({reservations:results.map(mapReservation),nextToken:null});
    }
+   const deliveryFeeRoute=path.match(/^\/api\/staff\/orders\/([^/]+)\/delivery-fee$/);
+   if(deliveryFeeRoute&&method==='PUT'){
+    const input=await body(request)||{},fee=Number(input.deliveryFee);
+    if(!Number.isInteger(fee)||fee<0||fee>10000)return fail('Enter a valid delivery fee.');
+    const row=await env.DB.prepare('SELECT * FROM paws_brew_orders WHERE id=?').bind(deliveryFeeRoute[1]).first();
+    if(!row)return fail('Order not found.',404);
+    if(row.method!=='Delivery')return fail('A delivery fee can only be added to delivery orders.',409);
+    if(row.payment_status==='verified')return fail('Payment has already been marked received.',409);
+    const total=Number(row.subtotal||0)+fee;
+    await env.DB.prepare('UPDATE paws_brew_orders SET delivery_fee=?,total=?,payment_status=\'awaiting_payment\' WHERE id=?').bind(fee,total,deliveryFeeRoute[1]).run();
+    return json({ok:true,id:deliveryFeeRoute[1],deliveryFee:fee,total,paymentStatus:'awaiting_payment'});
+   }
    const verify=path.match(/^\/api\/staff\/orders\/([^/]+)\/payment$/);
    if(verify&&method==='PUT'){
-    const row=await env.DB.prepare('SELECT * FROM paws_brew_orders WHERE id=?').bind(verify[1]).first();if(!row)return fail('Order not found.',404);if(!row.gcash_reference_number)return fail('Customer has not submitted a GCash reference.',409);
+    const row=await env.DB.prepare('SELECT * FROM paws_brew_orders WHERE id=?').bind(verify[1]).first();if(!row)return fail('Order not found.',404);if(!['awaiting_payment','pending_verification'].includes(row.payment_status))return fail('Confirm the delivery fee and send the customer the payment QR code before marking payment received.',409);
     await env.DB.prepare('UPDATE paws_brew_orders SET payment_status=\'verified\',payment_verified_at=? WHERE id=?').bind(stamp(),verify[1]).run();return json({ok:true,id:verify[1],paymentStatus:'verified'});
    }
    const order=path.match(/^\/api\/staff\/orders\/([^/]+)$/);
    if(order&&method==='PUT'){
     const input=await body(request)||{},status=String(input.status||''),valid=['pending_confirmation','confirmed','preparing','out_for_delivery','ready','completed','cancelled'];if(!valid.includes(status))return fail('Invalid order status.');
     const row=await env.DB.prepare('SELECT * FROM paws_brew_orders WHERE id=?').bind(order[1]).first();if(!row)return fail('Order not found.',404);
-    if(row.payment_status!=='verified'&&!['pending_confirmation','cancelled'].includes(status))return fail('Verify GCash payment before moving this order forward.',409);
+    if(row.payment_status!=='verified'&&!['pending_confirmation','cancelled'].includes(status))return fail('Confirm the customer payment before moving this order forward.',409);
     await env.DB.prepare('UPDATE paws_brew_orders SET status=? WHERE id=?').bind(status,order[1]).run();return json({ok:true,id:order[1],status});
    }
    const reservation=path.match(/^\/api\/staff\/reservations\/([^/]+)$/);
