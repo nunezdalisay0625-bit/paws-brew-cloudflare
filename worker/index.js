@@ -108,7 +108,7 @@ export default {
    if(identity.aud!==env.GOOGLE_CLIENT_ID||identity.email_verified!=='true'||expiresAtSeconds<=Math.floor(Date.now()/1000)){
     return fail('Google sign-in verification failed. Please select your authorized Google account.',401);
    }
-   if(!staffAllowlist(env).has(email))return fail('This Google account is not on the authorized staff list.',403);
+   if(!staffAllowlist().has(email))return fail('This Google account is not on the authorized staff list.',403);
    await ensureSessionTable(env.DB);
    const bytes=crypto.getRandomValues(new Uint8Array(32));
    const token=Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
