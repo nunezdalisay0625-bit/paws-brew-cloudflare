@@ -26,6 +26,7 @@ type Order = {
   total: number;
   subtotal?: number;
   deliveryFee?: number;
+  deliveryZone?: string;
   status: string;
   paymentStatus?: string;
   gcashReferenceNumber?: string;
@@ -234,6 +235,7 @@ export default function StaffDashboard() {
   const [busy, setBusy] = useState('');
   const [paymentBusy, setPaymentBusy] = useState('');
   const [deliveryFeeDrafts, setDeliveryFeeDrafts] = useState<Record<string, string>>({});
+  const [deliveryZoneDrafts, setDeliveryZoneDrafts] = useState<Record<string, string>>({});
   const [reservationBusy, setReservationBusy] = useState('');
   const [reservationNotice, setReservationNotice] = useState('');
   const [generatedSms, setGeneratedSms] = useState<Record<string, GeneratedSms>>({});
@@ -440,8 +442,9 @@ export default function StaffDashboard() {
 
   async function saveDeliveryFee(order: Order) {
     const fee = Number(deliveryFeeDrafts[order.id] ?? order.deliveryFee ?? 0);
+    const zone = deliveryZoneDrafts[order.id] ?? order.deliveryZone ?? 'within_6km';
     setPaymentBusy(order.id); setMsg('');
-    try { await api.put('/api/staff/orders/' + encodeURIComponent(order.id) + '/delivery-fee', { deliveryFee: fee }); setMsg('Delivery fee saved and final total updated. Send the customer the amount and payment QR code through Messenger.'); await load(); }
+    try { await api.put('/api/staff/orders/' + encodeURIComponent(order.id) + '/delivery-fee', { deliveryFee: fee, deliveryZone: zone }); setMsg('Delivery zone, fee, and final total saved. Copy the customer reply below and send it in your chat.'); await load(); }
     catch (error) { setMsg(error instanceof Error ? error.message : 'Could not save the delivery fee.'); }
     finally { setPaymentBusy(''); }
   }
@@ -667,17 +670,19 @@ export default function StaffDashboard() {
                     </li>
                   ))}
                 </ul>
-                <button className="staff-copy-sms" onClick={async () => {
-                  const text = ['Paws & Brew order ' + order.orderReference,'Customer: ' + order.name,'Phone: ' + order.phone,'Type: ' + order.method,order.address ? 'Address: ' + order.address : '','Items:',...(order.items || []).map(item => item.quantity + ' x ' + item.name + ' — ' + peso(item.price * item.quantity)),'Subtotal: ' + peso(order.subtotal ?? order.total),'Delivery fee: ' + (order.method === 'Delivery' ? peso(order.deliveryFee || 0) : peso(0)),'Current total: ' + peso(order.total),order.notes ? 'Notes: ' + order.notes : ''].filter(Boolean).join('\n');
-                  try { await navigator.clipboard.writeText(text); setMsg('Order details copied. Paste them into Paws & Brew Messenger.'); } catch { setMsg('Could not copy order details from this browser.'); }
-                }}>Copy order details for Messenger</button>
                 {order.notes && <p className="staff-notes">Note: {order.notes}</p>}
                 <div className="staff-total">Total <strong>{peso(order.total)}</strong></div>
 
                 {order.method === 'Delivery' && order.paymentStatus !== 'verified' && (
                   <section className="staff-payment-panel">
                     <b>Confirm delivery fee</b>
-                    <p className="staff-muted">Check the address and agree on the fee in Messenger. Save it here before sending the payment QR code.</p>
+                    <p className="staff-muted">Choose the correct distance zone, enter the delivery charge, and save. Then copy the prepared customer reply below.</p>
+                    <label>Delivery zone
+                      <select value={deliveryZoneDrafts[order.id] ?? order.deliveryZone ?? 'within_6km'} onChange={event => setDeliveryZoneDrafts(current => ({ ...current, [order.id]: event.target.value }))}>
+                        <option value="within_6km">Within 6 km · Paws & Brew delivery</option>
+                        <option value="beyond_6km">Beyond 6 km · Third-party delivery</option>
+                      </select>
+                    </label>
                     <label>Delivery fee (₱)
                       <input type="number" min="0" step="1" value={deliveryFeeDrafts[order.id] ?? String(order.deliveryFee ?? 0)} onChange={event => setDeliveryFeeDrafts(current => ({ ...current, [order.id]: event.target.value }))} />
                     </label>
@@ -689,9 +694,10 @@ export default function StaffDashboard() {
                   <p className="staff-muted">{order.paymentStatus === 'awaiting_delivery_fee' ? 'Agree on the delivery fee with the customer first.' : order.paymentStatus === 'awaiting_payment' ? 'Send the payment QR code after the customer agrees to the final total.' : order.paymentStatus === 'verified' ? 'Staff marked payment as received.' : 'Payment will be confirmed manually by staff.'}</p>
                   {order.paymentStatus === 'awaiting_payment' && <button className="staff-verify-payment" disabled={paymentBusy === order.id} onClick={() => verifyPayment(order)}><ShieldCheck size={16} />{paymentBusy === order.id ? 'Saving…' : 'Mark payment received'}</button>}
                   {order.method === 'Delivery' && order.paymentStatus === 'awaiting_payment' && <button className="staff-copy-sms" onClick={async () => {
-                    const text = 'Hi ' + order.name + '! For order ' + order.orderReference + ', your delivery fee is ' + peso(order.deliveryFee || 0) + '. Your final total is ' + peso(order.total) + '. If you agree, we will send our payment QR code here. Thank you, Paws & Brew!';
-                    try { await navigator.clipboard.writeText(text); setMsg('Delivery-fee confirmation message copied. Paste it into Paws & Brew Messenger.'); } catch { setMsg('Could not copy the message. Please copy the fee and total from this order card.'); }
-                  }}>Copy delivery-fee message for Messenger</button>}
+                    const zone = order.deliveryZone === 'beyond_6km' ? 'Beyond 6 km · third-party delivery' : 'Within 6 km · Paws & Brew delivery';
+                     const text = 'Hi ' + order.name + '! Thank you for your order ' + order.orderReference + '. Here is your order total: Subtotal: ' + peso(order.subtotal ?? (order.total - (order.deliveryFee || 0))) + '; Delivery zone: ' + zone + '; Delivery charge: ' + peso(order.deliveryFee || 0) + '; Total amount to pay: ' + peso(order.total) + '. Please reply to confirm if you agree with the total. Once confirmed, we will send the GCash QR code for payment. Thank you, Paws & Brew!';
+                    try { await navigator.clipboard.writeText(text); setMsg('Delivery-fee confirmation message copied. Paste it into your customer chat.'); } catch { setMsg('Could not copy the message. Please copy the fee and total from this order card.'); }
+                  }}>Copy customer reply · delivery fee & total</button>}
                 </section>
 
                 <label className="staff-status-control">
