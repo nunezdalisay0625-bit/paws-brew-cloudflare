@@ -15,6 +15,7 @@ import {
   Truck,
   Store,
   MessageCircle,
+  Copy,
   X,
 } from 'lucide-react';
 
