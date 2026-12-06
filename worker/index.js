@@ -14,7 +14,7 @@ const validPhone=v=>/^09\d{9}$/.test(v)||/^639\d{9}$/.test(v)||/^\+639\d{9}$/.te
 const uuid=()=>crypto.randomUUID();
 const stamp=()=>new Date().toISOString();
 const mapOrder=r=>({...r,orderReference:r.order_reference,items:JSON.parse(r.items_json||'[]'),deliveryFee:r.delivery_fee,paymentMethod:r.payment_method,paymentStatus:r.payment_status,gcashReferenceNumber:r.gcash_reference_number,paymentReferenceSubmittedAt:r.payment_reference_submitted_at,paymentVerifiedAt:r.payment_verified_at,deliveryZone:r.delivery_zone,createdAt:r.created_at});
-const mapReservation=r=>({...r,pets:!!r.pets,createdAt:r.created_at});
+const mapReservation=r=>({...r,pets:!!r.pets,requestType:r.request_type,location:r.location,details:r.details,createdAt:r.created_at});
 const encoder=new TextEncoder();
 const sessionCookieName='pb_staff_session';
 const sessionLifetimeSeconds=43200;
@@ -173,7 +173,21 @@ export default {
     const {results=[]}=await env.DB.prepare('SELECT * FROM paws_brew_orders ORDER BY created_at DESC LIMIT 500').all();return json({orders:results.map(mapOrder),nextToken:null});
    }
    if(path==='/api/staff/reservations'&&method==='GET'){
+    for(const [column,type] of [['request_type','TEXT'],['location','TEXT'],['details','TEXT']]){
+     try{await env.DB.prepare('ALTER TABLE paws_brew_reservations ADD COLUMN '+column+' '+type).run();}catch(error){if(!String(error).toLowerCase().includes('duplicate column'))throw error;}
+    }
     const {results=[]}=await env.DB.prepare('SELECT * FROM paws_brew_reservations ORDER BY created_at DESC LIMIT 500').all();return json({reservations:results.map(mapReservation),nextToken:null});
+   }
+   if(path==='/api/staff/reservations'&&method==='POST'){
+    for(const [column,type] of [['request_type','TEXT'],['location','TEXT'],['details','TEXT']]){
+     try{await env.DB.prepare('ALTER TABLE paws_brew_reservations ADD COLUMN '+column+' '+type).run();}catch(error){if(!String(error).toLowerCase().includes('duplicate column'))throw error;}
+    }
+    const input=await body(request)||{},requestType=String(input.requestType||''),name=String(input.name||'').trim(),phone=normPhone(input.phone),date=String(input.date||''),time=String(input.time||''),location=String(input.location||'').trim(),details=String(input.details||'').trim(),guests=Number(input.guests||1);
+    if(!['coffee_bar','bulk_order'].includes(requestType))return fail('Choose a valid service request type.');
+    if(name.length<2||!validPhone(phone)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)||location.length<3||details.length<3||!Number.isInteger(guests)||guests<1||guests>10000)return fail('Please check the customer name, mobile number, date, time, location, quantity, and request details.');
+    const id=uuid(),created=stamp();
+    await env.DB.prepare('INSERT INTO paws_brew_reservations (id,name,phone,date,time,guests,pets,notes,status,created_at,request_type,location,details) VALUES (?,?,?,?,?,?,0,?,?,?, ?,?,?)').bind(id,name,phone,date,time,guests,details,'pending',created,requestType,location,details).run();
+    return json({ok:true,id,status:'pending',requestType},201);
    }
    const deliveryFeeRoute=path.match(/^\/api\/staff\/orders\/([^/]+)\/delivery-fee$/);
    if(deliveryFeeRoute&&method==='PUT'){
@@ -205,7 +219,7 @@ export default {
    }
    const reservation=path.match(/^\/api\/staff\/reservations\/([^/]+)$/);
    if(reservation&&method==='PUT'){
-    const input=await body(request)||{},status=String(input.status||''),valid=['pending','confirmed','seated','completed','declined','cancelled'];if(!valid.includes(status))return fail('Invalid reservation status.');
+    const input=await body(request)||{},status=String(input.status||''),valid=['pending','confirmed','in_progress','completed','cancelled'];if(!valid.includes(status))return fail('Invalid reservation status.');
     const result=await env.DB.prepare('UPDATE paws_brew_reservations SET status=? WHERE id=?').bind(status,reservation[1]).run();if(!result.meta.changes)return fail('Reservation not found.',404);return json({ok:true,id:reservation[1],status});
    }
    return fail('Staff endpoint not found.',404);
