@@ -3,12 +3,8 @@ const MENU = new Map([
 ['Americano',69],['Spanish Latte',89],['Caramel Macchiato',89],['French Vanilla',89],['White Chocolate Mocha',89],['Mocha',89],['Drip Coffee',89],['Egg Coffee',120],
 ['Sparkling Blueberry',69],['Sparkling Lychee',69],['Sparkling Mango',69],
 ['Strawberry Milkshake',95],['Blueberry Milkshake',95],['Lychee Milkshake',95],['Mango Milkshake',95],['Mixed Berries Milkshake',125],
-['Chocolate Heaven Waffles',149],['Classic Waffles',79],['Blueberry Waffles',149],['Strawberry Waffles',149],['Ham & Cheese',89],['Quesadilla',105],['Chicken Wrap',149],
-['Italian Spaghetti',180],['Creamy Carbonara',180],['Pesto Pasta',180],['Bihon-Canton with Bagnet',150],
-['Liempo Silog',180],['Porkchop Silog',149],['Boneless Chicken Silog',149],['Skinless Longganisa Silog',99],['Hotsilog',99],['Tocilog',99],['Bangsilog',149],['Steamed Rice',20],
-['Chicken Strips',180],['Chicken Poppers',195],['Loaded Nachos',180],['Loaded Fries',90],['Empanada',105],['Cheese Sticks',100],['Potato Rolls',100],['Tofu Rolls',100],
-['Pup Cup',45],['Chicken Pasta',65],['Liver Pasta',65],['Mixed Veggies',65],
-['Paw Sunrise',75],['Paw Splash',75],['Blueberry Mojito',95],['Strawberry Mojito',95],['Watermelon Mojito',95],['Paws Rainbow',95],['Paws Tropical Colada',120],['Bottomless Tequila Mojito',450]
+['Chocolate Heaven Waffles',149],['Blueberry Waffles',149],['Strawberry Waffles',149],['Cheesy Chicken Empanada',105],['Nachos (Solo)',90],['Nachos (Family)',150],['Chicken Wrap',149],['Cheesy Beef Quesadilla (3 pcs)',149],['Soft Tacos (3 pcs)',149],
+['Mango Kani Salad Bowl',169],['Waldorf Salad Bowl',169],['Chicken Caesar Salad Bowl',169]
 ]);
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
 const fail=(error,status=400)=>json({ok:false,error},status);
