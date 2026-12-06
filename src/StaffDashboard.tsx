@@ -35,12 +35,14 @@ type Order = {
 
 type Reservation = {
   id: string;
+  requestType: 'coffee_bar' | 'bulk_order' | string;
   name: string;
   phone: string;
   date: string;
   time: string;
   guests: number;
-  pets: boolean;
+  location?: string;
+  details?: string;
   notes?: string;
   status: string;
   createdAt: string;
@@ -61,9 +63,8 @@ const statuses = [
 const reservationStatuses = [
   ['pending', 'Pending'],
   ['confirmed', 'Confirmed'],
-  ['seated', 'Seated'],
+  ['in_progress', 'In Progress'],
   ['completed', 'Completed'],
-  ['declined', 'Declined'],
   ['cancelled', 'Cancelled'],
 ];
 
@@ -180,29 +181,20 @@ function smsForOrder(order: Order, status: string) {
 
 function smsForReservation(reservation: Reservation, status: string) {
   const name = reservation.name || 'there';
+  const type = reservation.requestType === 'bulk_order' ? 'bulk order' : 'coffee and cocktail bar reservation';
   const when = formatReservationTime(reservation);
-  const guestCount = Number(reservation.guests || 0);
-  const guestLabel = guestCount + (guestCount === 1 ? ' guest' : ' guests');
-  const petNote = reservation.pets ? ' We have also noted that you are bringing a pet.' : '';
   switch (status) {
     case 'confirmed':
-      return 'Hi ' + name + '! Your table reservation at Paws & Brew for ' + when +
-        ' for ' + guestLabel + ' is confirmed.' + petNote + ' We look forward to seeing you!';
-    case 'seated':
-      return 'Hi ' + name + '! Your table at Paws & Brew is ready for your party of ' +
-        guestLabel + '. Please let our staff know when you arrive. Enjoy your visit!';
+      return 'Hi ' + name + '! Your Paws & Brew ' + type + ' for ' + when + ' is confirmed. Thank you!';
+    case 'in_progress':
+      return 'Hi ' + name + '! Our team is now working on your Paws & Brew ' + type + '. We will keep you updated.';
     case 'completed':
-      return 'Hi ' + name + '! Thank you for visiting Paws & Brew. We hope you and your guests had a lovely time. See you again!';
-    case 'declined':
-      return 'Hi ' + name + '. We are sorry, but we cannot accommodate your table request for ' +
-        when + '. Please message Paws & Brew so we can help find another time.';
+      return 'Hi ' + name + '! Your Paws & Brew ' + type + ' has been completed. Thank you for choosing us!';
     case 'cancelled':
-      return 'Hi ' + name + '. Your Paws & Brew table reservation for ' + when +
-        ' has been cancelled. Please message us if you would like to request another time.';
+      return 'Hi ' + name + '. Your Paws & Brew ' + type + ' record has been marked as cancelled. Please contact us if you need assistance.';
     case 'pending':
     default:
-      return 'Hi ' + name + '! We received your Paws & Brew table reservation request for ' +
-        when + ' for ' + guestLabel + '.' + petNote + ' We will confirm with you shortly. Thank you!';
+      return 'Hi ' + name + '! We have recorded your Paws & Brew ' + type + ' request for ' + when + '. We will confirm the details with you shortly.';
   }
 }
 
@@ -232,6 +224,9 @@ export default function StaffDashboard() {
   const [reportPeriod, setReportPeriod] = useState<'today' | 'week' | 'month'>('today');
   const [reservationFilter, setReservationFilter] = useState('all');
   const [reservationReportStatus, setReservationReportStatus] = useState('all');
+  const [reservationTypeFilter, setReservationTypeFilter] = useState('all');
+  const [reservationForm, setReservationForm] = useState({ requestType: 'coffee_bar', name: '', phone: '', date: '', time: '', guests: '1', location: '', details: '' });
+  const [reservationCreateBusy, setReservationCreateBusy] = useState(false);
   const [busy, setBusy] = useState('');
   const [paymentBusy, setPaymentBusy] = useState('');
   const [deliveryFeeDrafts, setDeliveryFeeDrafts] = useState<Record<string, string>>({});
@@ -299,23 +294,23 @@ export default function StaffDashboard() {
       if (initialReservationsLoaded.current) {
         nextReservations.forEach(reservation => knownReservationIds.current.add(reservation.id));
         initialReservationsLoaded.current = false;
-        const pendingCount = nextReservations.filter(reservation => reservation.status === 'pending').length;
+        const pendingCount = nextReservations.filter(reservation => reservation.status === 'pending' && ['coffee_bar','bulk_order'].includes(reservation.requestType)).length;
         if (pendingCount > 0) {
-          setReservationNotice(pendingCount + ' pending table reservation(s) need review.');
+          setReservationNotice(pendingCount + ' pending service request(s) need review.');
         }
       } else {
         const fresh = nextReservations.filter(reservation =>
           !knownReservationIds.current.has(reservation.id)
         );
         if (fresh.length > 0) {
-          setReservationNotice('New table reservation received from ' + fresh[0].name + '.');
+          setReservationNotice('New service request recorded for ' + fresh[0].name + '.');
         }
         nextReservations.forEach(reservation => knownReservationIds.current.add(reservation.id));
       }
 
       setReservations(nextReservations);
     } catch {
-      errors.push('Unable to load table reservations.');
+      errors.push('Unable to load service request records.');
     }
 
     setMsg(errors.join(' '));
@@ -467,6 +462,27 @@ export default function StaffDashboard() {
     }
   }
 
+  async function createReservationRecord(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setReservationCreateBusy(true);
+    setMsg('');
+    try {
+      await api.post('/api/staff/reservations', {
+        ...reservationForm,
+        guests: Number(reservationForm.guests),
+      });
+      setReservationForm({ requestType: 'coffee_bar', name: '', phone: '', date: '', time: '', guests: '1', location: '', details: '' });
+      setReservationFilter('all');
+      setReservationTypeFilter('all');
+      setMsg('Service request record added successfully.');
+      await load();
+    } catch (error) {
+      setMsg(error instanceof Error ? error.message : 'Could not save the service request record.');
+    } finally {
+      setReservationCreateBusy(false);
+    }
+  }
+
   async function updateReservation(reservation: Reservation, status: string) {
     setReservationBusy(reservation.id);
     setMsg('');
@@ -520,18 +536,18 @@ export default function StaffDashboard() {
   ).length;
   const completedOrders = orders.filter(order => order.status === 'completed').length;
   const salesReport = useMemo(() => orderReportPeriods(orders), [orders]);
-  const pendingReservations = reservations.filter(reservation =>
-    reservation.status === 'pending'
-  ).length;
+  const serviceReservations = reservations.filter(reservation => ['coffee_bar','bulk_order'].includes(reservation.requestType));
+  const pendingReservations = serviceReservations.filter(reservation => reservation.status === 'pending').length;
   const shownReservations = useMemo(
-    () => reservations.filter(reservation =>
-      reservationFilter === 'all' || reservation.status === reservationFilter
+    () => serviceReservations.filter(reservation =>
+      (reservationFilter === 'all' || reservation.status === reservationFilter) &&
+      (reservationTypeFilter === 'all' || reservation.requestType === reservationTypeFilter)
     ),
-    [reservations, reservationFilter]
+    [serviceReservations, reservationFilter, reservationTypeFilter]
   );
   const reservationReportCount = reservationReportStatus === 'all'
-    ? reservations.length
-    : reservations.filter(reservation => reservation.status === reservationReportStatus).length;
+    ? serviceReservations.length
+    : serviceReservations.filter(reservation => reservation.status === reservationReportStatus).length;
   const shownOrders = useMemo(
     () => orders.filter(order => filter === 'all' ||
       (filter === 'active'
@@ -552,7 +568,7 @@ export default function StaffDashboard() {
           <p className="staff-eyebrow">PAWS & BREW · STAFF ONLY</p>
           <h1>Staff Dashboard</h1>
           <p className="staff-muted">
-            Sign in with an authorized staff account to manage online orders and table reservations.
+            Sign in with an authorized staff account to manage online orders and service requests.
           </p>
           {msg && <p className="staff-error">{msg}</p>}
           <div className="staff-google-login">
@@ -590,7 +606,7 @@ export default function StaffDashboard() {
       <section className="staff-stats">
         <div className="staff-stat"><ShoppingBag /><b>{orders.length}<small>All orders</small></b></div>
         <div className="staff-stat"><Clock3 /><b>{activeOrders}<small>Active orders</small></b></div>
-        <div className="staff-stat"><CalendarDays /><b>{pendingReservations}<small>Pending reservations</small></b></div>
+        <div className="staff-stat"><CalendarDays /><b>{pendingReservations}<small>Pending service requests</small></b></div>
         <div className="staff-stat"><CheckCircle2 /><b>{completedOrders}<small>Completed orders</small></b></div>
       </section>
 
@@ -741,35 +757,70 @@ export default function StaffDashboard() {
       <section className="staff-section">
         <div className="staff-section-head">
           <div>
-            <p className="staff-eyebrow">TABLE BOOKINGS</p>
-            <h2>Online table reservations</h2>
+            <p className="staff-eyebrow">MANUAL SERVICE RECORDS</p>
+            <h2>Coffee & cocktail bar reservations and bulk orders</h2>
           </div>
-          <span className="staff-muted">
-            {pendingReservations} pending · live updates across staff devices
-          </span>
+          <span className="staff-muted">{pendingReservations} pending · staff-managed records</span>
         </div>
 
+        <form className="staff-payment-panel" onSubmit={createReservationRecord}>
+          <b>Add a service request</b>
+          <p className="staff-muted">Enter requests received by phone, Messenger, or in person. These records are for staff tracking only and are not submitted by customers through the website.</p>
+          <label>Request type
+            <select value={reservationForm.requestType} onChange={event => setReservationForm(current => ({ ...current, requestType: event.target.value }))}>
+              <option value="coffee_bar">Coffee & cocktail bar reservation</option>
+              <option value="bulk_order">Bulk order</option>
+            </select>
+          </label>
+          <label>Customer name
+            <input required value={reservationForm.name} onChange={event => setReservationForm(current => ({ ...current, name: event.target.value }))} placeholder="Full name" />
+          </label>
+          <label>Mobile number
+            <input required type="tel" value={reservationForm.phone} onChange={event => setReservationForm(current => ({ ...current, phone: event.target.value }))} placeholder="09XX XXX XXXX" />
+          </label>
+          <div className="staff-reservation-details">
+            <label>Event / required date
+              <input required type="date" value={reservationForm.date} onChange={event => setReservationForm(current => ({ ...current, date: event.target.value }))} />
+            </label>
+            <label>Time
+              <input required type="time" value={reservationForm.time} onChange={event => setReservationForm(current => ({ ...current, time: event.target.value }))} />
+            </label>
+          </div>
+          <label>Location / delivery address
+            <input required value={reservationForm.location} onChange={event => setReservationForm(current => ({ ...current, location: event.target.value }))} placeholder="Event venue or delivery address" />
+          </label>
+          <label>Number of guests / quantity (optional)
+            <input type="number" min="1" value={reservationForm.guests} onChange={event => setReservationForm(current => ({ ...current, guests: event.target.value }))} />
+          </label>
+          <label>Event details / items requested
+            <textarea required rows={3} value={reservationForm.details} onChange={event => setReservationForm(current => ({ ...current, details: event.target.value }))} placeholder="Package, menu items, drinks, setup, special instructions, etc." />
+          </label>
+          <button className="staff-verify-payment" type="submit" disabled={reservationCreateBusy}>
+            {reservationCreateBusy ? 'Saving record…' : 'Add service request'}
+          </button>
+        </form>
+
         <div className="staff-report-controls staff-reservation-filter">
-          <label htmlFor="reservation-filter">Show bookings</label>
-          <select
-            id="reservation-filter"
-            value={reservationFilter}
-            onChange={event => setReservationFilter(event.target.value)}
-          >
-            <option value="all">All bookings ({reservations.length})</option>
-            {reservationStatuses.map(([status, label]) => (
-              <option key={status} value={status}>
-                {label} ({reservations.filter(reservation => reservation.status === status).length})
-              </option>
-            ))}
-          </select>
+          <label>Request type
+            <select value={reservationTypeFilter} onChange={event => setReservationTypeFilter(event.target.value)}>
+              <option value="all">All service requests</option>
+              <option value="coffee_bar">Coffee & cocktail bar reservations</option>
+              <option value="bulk_order">Bulk orders</option>
+            </select>
+          </label>
+          <label>Status
+            <select value={reservationFilter} onChange={event => setReservationFilter(event.target.value)}>
+              <option value="all">All statuses</option>
+              {reservationStatuses.map(([status, label]) => <option key={status} value={status}>{label}</option>)}
+            </select>
+          </label>
         </div>
 
         {!loading && !shownReservations.length && (
           <section className="staff-empty">
             <CalendarDays />
-            <h2>{reservations.length ? 'No bookings in this status' : 'No table reservations yet'}</h2>
-            <p>{reservations.length ? 'Choose another booking status to view customer records.' : 'Customer bookings from the website will appear here.'}</p>
+            <h2>{serviceReservations.length ? 'No requests match these filters' : 'No service requests recorded yet'}</h2>
+            <p>Staff-entered coffee and cocktail bar reservations and bulk orders will appear here.</p>
           </section>
         )}
 
@@ -777,69 +828,45 @@ export default function StaffDashboard() {
           {shownReservations.map(reservation => (
             <article className="staff-reservation-card" key={reservation.id}>
               <div className="staff-order-top">
-                <b>{reservation.name}</b>
-                <span className={'staff-status status-' + reservation.status}>
-                  {reservationStatusLabel(reservation.status)}
-                </span>
+                <b>{reservation.requestType === 'bulk_order' ? 'Bulk order' : 'Coffee & cocktail bar reservation'} · {reservation.name}</b>
+                <span className={'staff-status status-' + reservation.status}>{reservationStatusLabel(reservation.status)}</span>
               </div>
-              <p className="staff-muted">
-                Received {new Date(reservation.createdAt).toLocaleString('en-PH')}
-              </p>
+              <p className="staff-muted">Recorded {new Date(reservation.createdAt).toLocaleString('en-PH')}</p>
               <div className="staff-reservation-details">
                 <div className="staff-reservation-detail">
                   <small>Mobile number</small>
                   <a href={'tel:' + reservation.phone}>{reservation.phone}</a>
                 </div>
                 <div className="staff-reservation-detail">
-                  <small>Reservation date &amp; time</small>
+                  <small>Event / required date</small>
                   <strong>{formatReservationTime(reservation)}</strong>
                 </div>
                 <div className="staff-reservation-detail">
-                  <small>Guest count</small>
-                  <strong>{reservation.guests} {reservation.guests === 1 ? 'guest' : 'guests'}</strong>
+                  <small>Location / delivery address</small>
+                  <strong>{reservation.location || 'Not recorded'}</strong>
                 </div>
                 <div className="staff-reservation-detail">
-                  <small>Bringing pets?</small>
-                  <strong>{reservation.pets ? 'Yes' : 'No'}</strong>
+                  <small>Guests / quantity</small>
+                  <strong>{reservation.guests || 'Not recorded'}</strong>
                 </div>
               </div>
               <div className="staff-reservation-notes">
-                <b>Notes</b>
-                <p>{reservation.notes || 'No special requests.'}</p>
+                <b>Request details</b>
+                <p>{reservation.details || reservation.notes || 'No details recorded.'}</p>
               </div>
               <label className="staff-status-control">
-                Update reservation status
-                <select
-                  value={reservation.status}
-                  disabled={reservationBusy === reservation.id}
-                  onChange={event => updateReservation(reservation, event.target.value)}
-                >
-                  {reservationStatuses.map(status => (
-                    <option key={status[0]} value={status[0]}>{status[1]}</option>
-                  ))}
+                Update request status
+                <select value={reservation.status} disabled={reservationBusy === reservation.id} onChange={event => updateReservation(reservation, event.target.value)}>
+                  {reservationStatuses.map(status => <option key={status[0]} value={status[0]}>{status[1]}</option>)}
                 </select>
               </label>
-
               {generatedReservationSms[reservation.id] && (
                 <section className="staff-sms-panel">
-                  <div className="staff-sms-heading">
-                    <b>Reservation SMS · Ready to send</b>
-                    <span>Copy and send manually</span>
-                  </div>
-                  <textarea
-                    readOnly
-                    value={generatedReservationSms[reservation.id].text}
-                    rows={4}
-                    aria-label="Generated reservation SMS"
-                  />
-                  <button
-                    className="staff-copy-sms"
-                    onClick={() => copyReservationSms(reservation.id)}
-                  >
-                    {generatedReservationSms[reservation.id].copied
-                      ? <Check size={16} />
-                      : <Copy size={16} />}
-                    {generatedReservationSms[reservation.id].copied ? 'Copied' : 'Copy SMS'}
+                  <div className="staff-sms-heading"><b>Customer message · Ready to send</b><span>Copy and send manually</span></div>
+                  <textarea readOnly value={generatedReservationSms[reservation.id].text} rows={4} aria-label="Generated service request message" />
+                  <button className="staff-copy-sms" onClick={() => copyReservationSms(reservation.id)}>
+                    {generatedReservationSms[reservation.id].copied ? <Check size={16} /> : <Copy size={16} />}
+                    {generatedReservationSms[reservation.id].copied ? 'Copied' : 'Copy message'}
                   </button>
                 </section>
               )}
@@ -883,9 +910,9 @@ export default function StaffDashboard() {
         <div className="staff-section-head">
           <div>
             <p className="staff-eyebrow">BOOKING OVERVIEW</p>
-            <h2>Reservations report</h2>
+            <h2>Service requests report</h2>
           </div>
-          <span className="staff-muted">All table bookings</span>
+          <span className="staff-muted">All staff-entered service requests</span>
         </div>
         <div className="staff-report-controls">
           <label htmlFor="reservation-report-status">Reservation status</label>
@@ -894,7 +921,7 @@ export default function StaffDashboard() {
             value={reservationReportStatus}
             onChange={event => setReservationReportStatus(event.target.value)}
           >
-            <option value="all">All bookings</option>
+            <option value="all">All service requests</option>
             {reservationStatuses.map(([status, label]) => (
               <option key={status} value={status}>{label}</option>
             ))}
@@ -902,13 +929,13 @@ export default function StaffDashboard() {
         </div>
         <div className="staff-report-grid">
           <article className="staff-report-card">
-            <span>{reservationReportStatus === 'all' ? 'Total reservations' : reservationStatusLabel(reservationReportStatus) + ' reservations'}</span>
+            <span>{reservationReportStatus === 'all' ? 'Total service requests' : reservationStatusLabel(reservationReportStatus) + ' service requests'}</span>
             <strong>{reservationReportCount}</strong>
-            <small>{reservationReportStatus === 'all' ? 'All bookings received' : 'Bookings in selected status'}</small>
+            <small>{reservationReportStatus === 'all' ? 'All requests recorded' : 'Requests in selected status'}</small>
           </article>
         </div>
         <p className="staff-report-note">
-          Select a status to see its reservation count. Use the booking filter above to view the full customer details for those reservations.
+          Select a status to see the count of coffee and cocktail bar reservations and bulk orders.
         </p>
       </section>
 
