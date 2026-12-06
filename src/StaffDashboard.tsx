@@ -24,6 +24,8 @@ type Order = {
   notes?: string;
   items: { name: string; price: number; quantity: number }[];
   total: number;
+  subtotal?: number;
+  deliveryFee?: number;
   status: string;
   paymentStatus?: string;
   gcashReferenceNumber?: string;
@@ -122,6 +124,8 @@ function orderReportPeriods(orders: Order[], now = new Date()) {
 }
 
 function paymentStatusLabel(status?: string) {
+  if (status === 'awaiting_delivery_fee') return 'Delivery fee needs confirmation';
+  if (status === 'awaiting_payment') return 'Awaiting QR payment';
   if (status === 'awaiting_reference') return 'Awaiting customer reference';
   if (status === 'pending_verification') return 'Reference submitted · pending verification';
   if (status === 'verified') return 'Payment verified by staff';
@@ -149,7 +153,7 @@ function smsForOrder(order: Order, status: string) {
   const reference = order.orderReference;
   switch (status) {
     case 'confirmed':
-      return 'Hi ' + name + '! Your GCash payment has been verified, and your Paws & Brew order ' +
+      return 'Hi ' + name + '! Your payment has been received, and your Paws & Brew order ' +
         reference + ' is confirmed. We are now preparing your order. Thank you for ordering with us!';
     case 'preparing':
       return 'Hi ' + name + '! Your Paws & Brew order ' + reference +
@@ -159,7 +163,7 @@ function smsForOrder(order: Order, status: string) {
         ' is now out for delivery. Please keep your phone available so our rider can contact you. Enjoy!';
     case 'ready':
       return 'Hi ' + name + '! Your Paws & Brew order ' + reference +
-        ' is ready for pickup at Glen’s Resort. You may now drop by to collect your order. Thank you!';
+        ' is ready for pickup. Please message us to arrange collection. Thank you!';
     case 'completed':
       return 'Hi ' + name + '! Your Paws & Brew order ' + reference +
         ' has been completed. We hope you enjoyed your food and drinks. Thank you for supporting our small business!';
@@ -229,6 +233,7 @@ export default function StaffDashboard() {
   const [reservationReportStatus, setReservationReportStatus] = useState('all');
   const [busy, setBusy] = useState('');
   const [paymentBusy, setPaymentBusy] = useState('');
+  const [deliveryFeeDrafts, setDeliveryFeeDrafts] = useState<Record<string, string>>({});
   const [reservationBusy, setReservationBusy] = useState('');
   const [reservationNotice, setReservationNotice] = useState('');
   const [generatedSms, setGeneratedSms] = useState<Record<string, GeneratedSms>>({});
@@ -433,6 +438,14 @@ export default function StaffDashboard() {
     }
   }
 
+  async function saveDeliveryFee(order: Order) {
+    const fee = Number(deliveryFeeDrafts[order.id] ?? order.deliveryFee ?? 0);
+    setPaymentBusy(order.id); setMsg('');
+    try { await api.put('/api/staff/orders/' + encodeURIComponent(order.id) + '/delivery-fee', { deliveryFee: fee }); setMsg('Delivery fee saved and final total updated. Send the customer the amount and payment QR code through Messenger.'); await load(); }
+    catch (error) { setMsg(error instanceof Error ? error.message : 'Could not save the delivery fee.'); }
+    finally { setPaymentBusy(''); }
+  }
+
   async function verifyPayment(order: Order) {
     setPaymentBusy(order.id);
     setMsg('');
@@ -445,7 +458,7 @@ export default function StaffDashboard() {
       ));
       await load();
     } catch {
-      setMsg('Could not verify this payment. Confirm the submitted GCash reference before retrying.');
+      setMsg('Could not mark payment as received. Check the order and try again.');
     } finally {
       setPaymentBusy('');
     }
@@ -654,38 +667,31 @@ export default function StaffDashboard() {
                     </li>
                   ))}
                 </ul>
+                <button className="staff-copy-sms" onClick={async () => {
+                  const text = ['Paws & Brew order ' + order.orderReference,'Customer: ' + order.name,'Phone: ' + order.phone,'Type: ' + order.method,order.address ? 'Address: ' + order.address : '','Items:',...(order.items || []).map(item => item.quantity + ' x ' + item.name + ' — ' + peso(item.price * item.quantity)),'Subtotal: ' + peso(order.subtotal ?? order.total),'Delivery fee: ' + (order.method === 'Delivery' ? peso(order.deliveryFee || 0) : peso(0)),'Current total: ' + peso(order.total),order.notes ? 'Notes: ' + order.notes : ''].filter(Boolean).join('\n');
+                  try { await navigator.clipboard.writeText(text); setMsg('Order details copied. Paste them into Paws & Brew Messenger.'); } catch { setMsg('Could not copy order details from this browser.'); }
+                }}>Copy order details for Messenger</button>
                 {order.notes && <p className="staff-notes">Note: {order.notes}</p>}
                 <div className="staff-total">Total <strong>{peso(order.total)}</strong></div>
 
+                {order.method === 'Delivery' && order.paymentStatus !== 'verified' && (
+                  <section className="staff-payment-panel">
+                    <b>Confirm delivery fee</b>
+                    <p className="staff-muted">Check the address and agree on the fee in Messenger. Save it here before sending the payment QR code.</p>
+                    <label>Delivery fee (₱)
+                      <input type="number" min="0" step="1" value={deliveryFeeDrafts[order.id] ?? String(order.deliveryFee ?? 0)} onChange={event => setDeliveryFeeDrafts(current => ({ ...current, [order.id]: event.target.value }))} />
+                    </label>
+                    <button className="staff-verify-payment" disabled={paymentBusy === order.id} onClick={() => saveDeliveryFee(order)}>{paymentBusy === order.id ? 'Saving…' : 'Save delivery fee & final total'}</button>
+                  </section>
+                )}
                 <section className="staff-payment-panel">
-                  <div className="staff-payment-line">
-                    <b>GCash payment</b>
-                    <span className={
-                      'staff-payment-status ' +
-                      (order.paymentStatus === 'verified'
-                        ? 'verified'
-                        : order.paymentStatus === 'pending_verification'
-                          ? 'pending'
-                          : 'awaiting')
-                    }>
-                      {paymentStatusLabel(order.paymentStatus)}
-                    </span>
-                  </div>
-                  {order.gcashReferenceNumber ? (
-                    <p>Payment reference: <strong>{order.gcashReferenceNumber}</strong></p>
-                  ) : (
-                    <p className="staff-muted">No payment reference submitted yet.</p>
-                  )}
-                  {order.paymentStatus === 'pending_verification' && (
-                    <button
-                      className="staff-verify-payment"
-                      disabled={paymentBusy === order.id}
-                      onClick={() => verifyPayment(order)}
-                    >
-                      <ShieldCheck size={16} />
-                      {paymentBusy === order.id ? 'Saving verification…' : 'Mark GCash payment verified'}
-                    </button>
-                  )}
+                  <div className="staff-payment-line"><b>Payment · Manual QR</b><span className={'staff-payment-status ' + (order.paymentStatus === 'verified' ? 'verified' : 'awaiting')}>{paymentStatusLabel(order.paymentStatus)}</span></div>
+                  <p className="staff-muted">{order.paymentStatus === 'awaiting_delivery_fee' ? 'Agree on the delivery fee with the customer first.' : order.paymentStatus === 'awaiting_payment' ? 'Send the payment QR code after the customer agrees to the final total.' : order.paymentStatus === 'verified' ? 'Staff marked payment as received.' : 'Payment will be confirmed manually by staff.'}</p>
+                  {order.paymentStatus === 'awaiting_payment' && <button className="staff-verify-payment" disabled={paymentBusy === order.id} onClick={() => verifyPayment(order)}><ShieldCheck size={16} />{paymentBusy === order.id ? 'Saving…' : 'Mark payment received'}</button>}
+                  {order.method === 'Delivery' && order.paymentStatus === 'awaiting_payment' && <button className="staff-copy-sms" onClick={async () => {
+                    const text = 'Hi ' + order.name + '! For order ' + order.orderReference + ', your delivery fee is ' + peso(order.deliveryFee || 0) + '. Your final total is ' + peso(order.total) + '. If you agree, we will send our payment QR code here. Thank you, Paws & Brew!';
+                    try { await navigator.clipboard.writeText(text); setMsg('Delivery-fee confirmation message copied. Paste it into Paws & Brew Messenger.'); } catch { setMsg('Could not copy the message. Please copy the fee and total from this order card.'); }
+                  }}>Copy delivery-fee message for Messenger</button>}
                 </section>
 
                 <label className="staff-status-control">
