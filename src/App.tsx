@@ -60,9 +60,9 @@ const menu: Array<{ category: string; note?: string; items: [string, number][] }
       ['Margarita', 205],
       ['Tequila Sunrise', 205],
       ['Blue Splash', 205],
-      ['Tequila Mojito - Blueberry', 205],
-      ['Tequila Mojito - Strawberry', 205],
-      ['Tequila Mojito - Lime', 205],
+      ['Tequila Mojito (Blueberry)', 205],
+      ['Tequila Mojito (Strawberry)', 205],
+      ['Tequila Mojito (Lime)', 205],
     ],
   },
   {
