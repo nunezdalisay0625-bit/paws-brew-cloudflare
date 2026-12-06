@@ -3,7 +3,7 @@ const MENU = new Map([
 ['Americano',69],['Spanish Latte',89],['Caramel Macchiato',89],['French Vanilla',89],['White Chocolate Mocha',89],['Mocha',89],['Drip Coffee',89],['Egg Coffee',120],
 ['Sparkling Blueberry',69],['Sparkling Lychee',69],['Sparkling Mango',69],
 ['Strawberry Milkshake',95],['Blueberry Milkshake',95],['Lychee Milkshake',95],['Mango Milkshake',95],['Mixed Berries Milkshake',125],
-['Chocolate Heaven Waffles',149],['Blueberry Waffles',149],['Strawberry Waffles',149],['Cheesy Chicken Empanada',105],['Nachos (Solo)',90],['Nachos (Family)',150],['Chicken Wrap',149],['Cheesy Beef Quesadilla (3 pcs)',149],['Soft Tacos (3 pcs)',149],
+['Chocolate Heaven Waffles',149],['Blueberry Waffles',149],['Strawberry Waffles',149],['Cheesy Chicken Empanada',105],['Nachos (Solo)',70],['Nachos (Family)',150],['Chicken Wrap',149],['Cheesy Beef Quesadilla (3 pcs)',149],['Soft Tacos (3 pcs)',149],
 ['Mango Kani Salad Bowl',169],['Waldorf Salad Bowl',169],['Chicken Caesar Salad Bowl',169]
 ]);
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
