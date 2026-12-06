@@ -4,7 +4,6 @@ import PaymentInstructions from './PaymentInstructions';
 import { api } from './lib/api';
 import {
   ArrowRight,
-  CalendarDays,
   CheckCircle2,
   Clock3,
   Coffee,
@@ -55,7 +54,19 @@ const menu: Array<{ category: string; note?: string; items: [string, number][] }
     ],
   },
   {
-    category: 'Bazaar Menu',
+    category: 'Cocktails',
+    note: 'Available for home orders and special occasions. Please enjoy responsibly.',
+    items: [
+      ['Margarita', 205],
+      ['Tequila Sunrise', 205],
+      ['Blue Splash', 205],
+      ['Tequila Mojito - Blueberry', 205],
+      ['Tequila Mojito - Strawberry', 205],
+      ['Tequila Mojito - Lime', 205],
+    ],
+  },
+  {
+    category: 'Food & Snacks',
     items: [
       ['Chocolate Heaven Waffles', 149],
       ['Blueberry Waffles', 149],
@@ -99,19 +110,6 @@ function App() {
     address: '',
     notes: '',
   });
-  const [bookingOpen, setBookingOpen] = useState(false);
-  const [booking, setBooking] = useState({
-    name: '',
-    phone: '',
-    date: '',
-    time: '16:00',
-    guests: '2',
-    pets: 'No',
-    notes: '',
-  });
-  const [sending, setSending] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
   const categories = useMemo(
     () => ['All', ...menu.map(section => section.category)],
     []
@@ -182,22 +180,6 @@ function App() {
     }
   }
 
-  async function submitBooking(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSending(true);
-    setErrorMessage('');
-    try {
-      await api.post('/api/reservations', booking);
-      setSubmitted(true);
-    } catch {
-      setErrorMessage(
-        'We could not send your reservation request right now. Please message us on Facebook instead.'
-      );
-    } finally {
-      setSending(false);
-    }
-  }
-
   const normalizedPath = window.location.pathname.replace(/\/+$/, "") || "/";
   if (normalizedPath === "/staff" || normalizedPath === "/staff/index.html" || window.location.hash === "#staff") return <StaffDashboard />;
   if (paymentOrder) return <PaymentInstructions order={paymentOrder} onBack={() => setPaymentOrder(null)} />;
@@ -220,15 +202,6 @@ function App() {
           <button className="nav-order" onClick={() => { setOrderOpen(true); setOrderSubmitted(false); }}>
             <ShoppingCart size={17} /> Order {cartCount > 0 ? `(${cartCount})` : 'online'}
           </button>
-          <button
-            className="nav-book"
-            onClick={() => {
-              setBookingOpen(true);
-              setSubmitted(false);
-            }}
-          >
-            Book a table
-          </button>
         </nav>
       </header>
 
@@ -250,8 +223,7 @@ function App() {
               <em>Happy paws.</em>
             </h1>
             <p>
-              Your cozy, pet-friendly stop for coffee, comfort food, and good
-              company. Bring your furry bestie along!
+              Enjoy good food, freshly made coffee, and cocktails delivered straight to your home. We also bring our coffee and cocktail bar to your special occasions.
             </p>
             <div className="hero-actions">
               <a className="primary-btn" href="#menu">
@@ -261,19 +233,9 @@ function App() {
               <a className="outline-btn" href="#menu">
                 <ShoppingBag size={18} /> Browse menu
               </a>
-              <button
-                className="outline-btn"
-                onClick={() => {
-                  setBookingOpen(true);
-                  setSubmitted(false);
-                }}
-              >
-                <CalendarDays size={18} /> Book a table
-              </button>
             </div>
             <div className="hero-note">
-              <span className="open-dot" /> Open daily · 4:00 PM – 12:00
-              midnight
+              <span className="open-dot" /> Open daily · 11:00 AM – 11:00 PM
             </div>
           </div>
         </section>
@@ -290,14 +252,14 @@ function App() {
             <PawPrint />
             <span>
               <b>Pet-friendly</b>
-              <small>Bring your leashed furry friends</small>
+              <small>Ask about food and treats for your pets</small>
             </span>
           </div>
           <div>
             <Clock3 />
             <span>
               <b>Open daily</b>
-              <small>4:00 PM – 12:00 midnight</small>
+              <small>11:00 AM – 11:00 PM</small>
             </span>
           </div>
         </section>
@@ -311,8 +273,7 @@ function App() {
               Find your new <em>favorite.</em>
             </h2>
             <p>
-              From coffee and comfort food to treats made for your four-legged
-              companions.
+              Explore freshly made coffee, refreshing drinks, satisfying meals, and cocktails for your celebrations.
             </p>
           </div>
           <div className="category-tabs" aria-label="Menu categories">
@@ -371,26 +332,18 @@ function App() {
 
         <section className="space-section">
           <div className="space-copy">
-            <span className="eyebrow dark">YOUR NEXT HAPPY PLACE</span>
+            <span className="eyebrow dark">PAWS & BREW, AT YOUR PLACE</span>
             <h2>
-              Settle in.
+              Good food.
               <br />
-              <em>Stay a while.</em>
+              <em>Great coffee & cocktails.</em>
             </h2>
             <p>
-              Come for the coffee, stay for the cozy resort atmosphere. Whether
-              it's a catch-up with friends, a casual date, or a little treat
-              with your pet, there's a seat waiting for you.
+              Enjoy good food, great coffee, and refreshing cocktails straight at home. We also offer a coffee and cocktail bar for birthdays, parties, and all your special occasions.
             </p>
-            <button
-              className="primary-btn"
-              onClick={() => {
-                setBookingOpen(true);
-                setSubmitted(false);
-              }}
-            >
-              Reserve your table <ArrowRight size={18} />
-            </button>
+            <a className="primary-btn" href={FACEBOOK} target="_blank" rel="noreferrer">
+              <MessageCircle size={18} /> Chat with us on Facebook <ArrowRight size={18} />
+            </a>
           </div>
           <div className="space-photos">
             <img
@@ -437,17 +390,14 @@ function App() {
             <Clock3 />
             <div>
               <b>Opening hours</b>
-              <p>Open daily · 4:00 PM – 12:00 midnight</p>
+              <p>Open daily · 11:00 AM – 11:00 PM</p>
             </div>
           </div>
           <div className="visit-card">
             <PawPrint />
             <div>
-              <b>Pets are welcome</b>
-              <p>
-                Bring your furry companions along. Please keep pets leashed
-                while visiting.
-              </p>
+              <b>Food for your pets</b>
+              <p>Ask us about available food and treats for your furry companions when you place your order.</p>
             </div>
           </div>
         </section>
@@ -459,7 +409,7 @@ function App() {
         <a href={FACEBOOK} target="_blank" rel="noreferrer">
           Visit us on Facebook
         </a>
-        <small>© {new Date().getFullYear()} Paws & Brew · Camella Milan, San Pedro, Laguna</small>
+        <small>© {new Date().getFullYear()} Paws & Brew · San Pedro, Laguna</small>
       </footer>
 
       {orderOpen && (
@@ -501,7 +451,7 @@ function App() {
                       <div className="fulfillment-options">
                         <label className={orderForm.method === 'Pickup' ? 'fulfillment-option selected' : 'fulfillment-option'}>
                           <input type="radio" name="fulfillment" value="Pickup" checked={orderForm.method === 'Pickup'} onChange={() => { setOrderForm({ ...orderForm, method: 'Pickup', address: '' }); setPromoApplied(false); setPromoMessage(''); }} />
-                          <Store size={19} /><span><b>Pickup</b><small>Collect at Paws & Brew</small></span>
+                          <Store size={19} /><span><b>Pickup</b><small>Arrange a pickup time with us</small></span>
                         </label>
                         <label className={orderForm.method === 'Delivery' ? 'fulfillment-option selected' : 'fulfillment-option'}>
                           <input type="radio" name="fulfillment" value="Delivery" checked={orderForm.method === 'Delivery'} onChange={() => setOrderForm({ ...orderForm, method: 'Delivery' })} />
@@ -553,202 +503,7 @@ function App() {
         </div>
       )}
 
-      {bookingOpen && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onClick={event => {
-            if (event.target === event.currentTarget) setBookingOpen(false);
-          }}
-        >
-          <div
-            className="booking-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="booking-title"
-          >
-            <button
-              className="close-modal"
-              onClick={() => setBookingOpen(false)}
-              aria-label="Close"
-            >
-              <X />
-            </button>
-            {!submitted ? (
-              <>
-                <span className="eyebrow dark">
-                  <CalendarDays size={15} /> SAVE YOUR SEAT
-                </span>
-                <h2 id="booking-title">Book a table</h2>
-                <p className="modal-sub">
-                  Send us your preferred date and time. Your booking is a
-                  request and we'll confirm with you.
-                </p>
-                <form onSubmit={submitBooking}>
-                  <label>
-                    Your name
-                    <input
-                      required
-                      value={booking.name}
-                      onChange={e =>
-                        setBooking({ ...booking, name: e.target.value })
-                      }
-                      placeholder="Name"
-                    />
-                  </label>
-                  <label>
-                    Mobile number
-                    <input
-                      required
-                      type="tel"
-                      value={booking.phone}
-                      onChange={e =>
-                        setBooking({ ...booking, phone: e.target.value })
-                      }
-                      placeholder="09XX XXX XXXX"
-                    />
-                  </label>
-                  <div className="form-row">
-                    <label>
-                      Date
-                      <input
-                        required
-                        type="date"
-                        min={new Date().toISOString().slice(0, 10)}
-                        value={booking.date}
-                        onChange={e =>
-                          setBooking({ ...booking, date: e.target.value })
-                        }
-                      />
-                    </label>
-                    <label>
-                      Time
-                      <select
-                        value={booking.time}
-                        onChange={e =>
-                          setBooking({ ...booking, time: e.target.value })
-                        }
-                      >
-                        {[
-                          '16:00',
-                          '17:00',
-                          '18:00',
-                          '19:00',
-                          '20:00',
-                          '21:00',
-                          '22:00',
-                          '23:00',
-                        ].map(t => (
-                          <option key={t} value={t}>
-                            {new Date('2000-01-01T' + t).toLocaleTimeString(
-                              [],
-                              { hour: 'numeric', minute: '2-digit' }
-                            )}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  <div className="form-row">
-                    <label>
-                      Number of guests
-                      <select
-                        value={booking.guests}
-                        onChange={e =>
-                          setBooking({ ...booking, guests: e.target.value })
-                        }
-                      >
-                        {[
-                          '1',
-                          '2',
-                          '3',
-                          '4',
-                          '5',
-                          '6',
-                          '7',
-                          '8',
-                          '9',
-                          '10',
-                          '11',
-                          '12',
-                          '13',
-                          '14',
-                          '15',
-                          '16',
-                          '17',
-                          '18',
-                          '19',
-                          '20',
-                        ].map(n => (
-                          <option key={n}>{n}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Bringing a pet?
-                      <select
-                        value={booking.pets}
-                        onChange={e =>
-                          setBooking({ ...booking, pets: e.target.value })
-                        }
-                      >
-                        <option>No</option>
-                        <option>Yes</option>
-                      </select>
-                    </label>
-                  </div>
-                  <label>
-                    Special requests (optional)
-                    <textarea
-                      value={booking.notes}
-                      onChange={e =>
-                        setBooking({ ...booking, notes: e.target.value })
-                      }
-                      placeholder="Anything we should know?"
-                      rows={3}
-                    />
-                  </label>
-                  {errorMessage && (
-                    <p className="form-error">
-                      {errorMessage}{' '}
-                      <a href={FACEBOOK} target="_blank" rel="noreferrer">
-                        Message us
-                      </a>
-                    </p>
-                  )}
-                  <button className="primary-btn submit-btn" disabled={sending}>
-                    {sending ? 'Sending request…' : 'Send reservation request'}{' '}
-                    <ArrowRight size={18} />
-                  </button>
-                </form>
-              </>
-            ) : (
-              <div className="success-state">
-                <CheckCircle2 size={48} />
-                <h2>Request received!</h2>
-                <p>
-                  Thanks, {booking.name}. Your table request has been sent.
-                  Please wait for confirmation from Paws & Brew.
-                </p>
-                <a
-                  className="primary-btn"
-                  href={FACEBOOK}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Message us on Facebook
-                </a>
-                <button
-                  className="text-btn"
-                  onClick={() => setBookingOpen(false)}
-                >
-                  Close
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+
     </div>
   );
 }
