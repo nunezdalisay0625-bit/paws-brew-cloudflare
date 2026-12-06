@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import StaffDashboard from './StaffDashboard';
 import PaymentInstructions from './PaymentInstructions';
 import { api } from './lib/api';
@@ -22,6 +22,23 @@ import {
 const FACEBOOK = 'https://www.facebook.com/share/18MMXp3Dra/';
 
 const menu: Array<{ category: string; note?: string; items: [string, number][] }> = [
+  {
+    category: 'Food & Snacks',
+    items: [
+      ['Chocolate Heaven Waffles', 149],
+      ['Blueberry Waffles', 149],
+      ['Strawberry Waffles', 149],
+      ['Cheesy Chicken Empanada', 105],
+      ['Nachos (Solo)', 70],
+      ['Nachos (Family)', 150],
+      ['Chicken Wrap', 149],
+      ['Cheesy Beef Quesadilla (3 pcs)', 149],
+      ['Soft Tacos (3 pcs)', 149],
+      ['Mango Kani Salad Bowl', 169],
+      ['Waldorf Salad Bowl', 169],
+      ['Chicken Caesar Salad Bowl', 169],
+    ],
+  },
   {
     category: 'Coffee',
     items: [
@@ -65,23 +82,6 @@ const menu: Array<{ category: string; note?: string; items: [string, number][] }
       ['Tequila Mojito (Lime)', 205],
     ],
   },
-  {
-    category: 'Food & Snacks',
-    items: [
-      ['Chocolate Heaven Waffles', 149],
-      ['Blueberry Waffles', 149],
-      ['Strawberry Waffles', 149],
-      ['Cheesy Chicken Empanada', 105],
-      ['Nachos (Solo)', 70],
-      ['Nachos (Family)', 150],
-      ['Chicken Wrap', 149],
-      ['Cheesy Beef Quesadilla (3 pcs)', 149],
-      ['Soft Tacos (3 pcs)', 149],
-      ['Mango Kani Salad Bowl', 169],
-      ['Waldorf Salad Bowl', 169],
-      ['Chicken Caesar Salad Bowl', 169],
-    ],
-  },
 ];
 
 function App() {
@@ -94,6 +94,9 @@ function App() {
   const [promoCode, setPromoCode] = useState('');
   const [promoApplied, setPromoApplied] = useState(false);
   const [promoMessage, setPromoMessage] = useState('');
+  const [deliveryQuote, setDeliveryQuote] = useState<{ distanceKm: number | null; fee: number | null; withinCamella: boolean; beyondRange: boolean; message: string } | null>(null);
+  const [deliveryQuoteLoading, setDeliveryQuoteLoading] = useState(false);
+  const [deliveryQuoteError, setDeliveryQuoteError] = useState('');
   const [orderReference, setOrderReference] = useState('');
   const [paymentOrder, setPaymentOrder] = useState<{
     orderId: string;
@@ -121,8 +124,30 @@ function App() {
 
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
   const subtotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
-  const deliveryFee = orderForm.method === 'Delivery' && !promoApplied ? 75 : 0;
+  const deliveryFee = orderForm.method === 'Delivery' && !promoApplied ? (deliveryQuote?.fee ?? 0) : 0;
   const orderTotal = subtotal + deliveryFee;
+
+  useEffect(() => {
+    if (orderForm.method !== 'Delivery') {
+      setDeliveryQuote(null); setDeliveryQuoteError(''); setDeliveryQuoteLoading(false); return;
+    }
+    const address = orderForm.address.trim();
+    if (address.length < 8) { setDeliveryQuote(null); setDeliveryQuoteError(''); return; }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setDeliveryQuoteLoading(true); setDeliveryQuoteError('');
+      try {
+        const response = await api.post('/api/delivery-quote', { address });
+        if (!cancelled) setDeliveryQuote(response.data);
+      } catch (error) {
+        if (!cancelled) {
+          setDeliveryQuote(null);
+          setDeliveryQuoteError(error instanceof Error ? error.message : 'We could not calculate this delivery distance. Please message us on Facebook.');
+        }
+      } finally { if (!cancelled) setDeliveryQuoteLoading(false); }
+    }, 650);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [orderForm.method, orderForm.address]);
 
   function addToCart(name: string, price: number) {
     setCart(current => {
@@ -206,13 +231,7 @@ function App() {
       </header>
 
       <main id="home">
-        <section className="hero">
-          <img
-            className="hero-photo"
-            src="/resources/cafe-seating.jpg"
-            alt="Seating area at Paws & Brew Cafe"
-          />
-          <div className="hero-shade" />
+        <section className="hero hero-simple">
           <div className="hero-content">
             <div className="eyebrow">
               <PawPrint size={16} /> CAMELLA MILAN · SAN PEDRO, LAGUNA
@@ -345,20 +364,6 @@ function App() {
               <MessageCircle size={18} /> Chat with us on Facebook <ArrowRight size={18} />
             </a>
           </div>
-          <div className="space-photos">
-            <img
-              src="/resources/cafe-interior.jpg"
-              alt="Paws & Brew cafe interior"
-            />
-            <img
-              src="/resources/cafe-counter.jpg"
-              alt="Paws & Brew cafe counter"
-            />
-            <img
-              src="/resources/cafe-lounge.jpg"
-              alt="Paws & Brew lounge seating"
-            />
-          </div>
         </section>
 
         <section className="visit-section">
@@ -455,7 +460,7 @@ function App() {
                         </label>
                         <label className={orderForm.method === 'Delivery' ? 'fulfillment-option selected' : 'fulfillment-option'}>
                           <input type="radio" name="fulfillment" value="Delivery" checked={orderForm.method === 'Delivery'} onChange={() => setOrderForm({ ...orderForm, method: 'Delivery' })} />
-                          <Truck size={19} /><span><b>Nearby delivery</b><small>Flat ₱75 delivery fee</small></span>
+                          <Truck size={19} /><span><b>Delivery</b><small>Fee calculated by distance</small></span>
                         </label>
                       </div>
                       {orderForm.method === 'Delivery' && (
@@ -475,17 +480,23 @@ function App() {
                         </div>
                       )}
                       {orderForm.method === 'Delivery' && (
-                        <label>Complete delivery address<input required value={orderForm.address} onChange={e => setOrderForm({ ...orderForm, address: e.target.value })} placeholder="House number, street, barangay, landmark" /></label>
+                        <label>Complete delivery address<input required value={orderForm.address} onChange={e => { setOrderForm({ ...orderForm, address: e.target.value }); setPromoApplied(false); }} placeholder="House number, street, subdivision, barangay, landmark" /></label>
+                        <div className="delivery-quote" aria-live="polite">
+                          {deliveryQuoteLoading && <span>Calculating delivery distance…</span>}
+                          {!deliveryQuoteLoading && deliveryQuote && <><b>{deliveryQuote.message}</b>{deliveryQuote.distanceKm !== null && <small>Estimated driving distance: {deliveryQuote.distanceKm.toFixed(1)} km</small>}</>}
+                          {!deliveryQuoteLoading && deliveryQuoteError && <span className="delivery-quote-error">{deliveryQuoteError}</span>}
+                          {!deliveryQuote && !deliveryQuoteLoading && !deliveryQuoteError && <span>Enter your address to calculate your delivery fee.</span>}
+                        </div>
                       )}
                       <label>Order notes (optional)<textarea rows={2} value={orderForm.notes} onChange={e => setOrderForm({ ...orderForm, notes: e.target.value })} placeholder="Special instructions or preferences" /></label>
                       <div className="order-totals">
                         <div><span>Subtotal</span><b>₱{subtotal}</b></div>
-                        <div><span>Delivery fee</span><b>{promoApplied && orderForm.method === 'Delivery' ? <><s>₱75</s> ₱0</> : deliveryFee ? `₱${deliveryFee}` : '₱0'}</b></div>
+                        <div><span>Delivery fee</span><b>{promoApplied && orderForm.method === 'Delivery' ? '₱0 (promo)' : deliveryQuote?.beyondRange ? 'Contact us' : deliveryQuote ? `₱${deliveryFee}` : 'Calculating…'}</b></div>
                         <div className="grand-total"><span>Estimated total</span><b>₱{orderTotal}</b></div>
                       </div>
                       <p className="confirmation-note">Your order is a request only. Please wait for our SMS confirmation before considering it accepted. We will confirm item availability and the final amount.</p>
                       {orderError && <p className="form-error">{orderError} <a href={FACEBOOK} target="_blank" rel="noreferrer">Message us</a></p>}
-                      <button className="primary-btn submit-btn" disabled={orderSending}>{orderSending ? 'Submitting order…' : 'Submit order request'} <ArrowRight size={18} /></button>
+                      <button className="primary-btn submit-btn" disabled={orderSending || (orderForm.method === 'Delivery' && (!deliveryQuote || deliveryQuoteLoading || deliveryQuote.beyondRange || !!deliveryQuoteError))}>{orderSending ? 'Submitting order…' : 'Submit order request'} <ArrowRight size={18} /></button>
                     </form>
                   </>
                 )}
