@@ -179,7 +179,9 @@ export default {
    if(deliveryFeeRoute&&method==='PUT'){
     const input=await body(request)||{},fee=Number(input.deliveryFee),zone=String(input.deliveryZone||'');
     if(!Number.isInteger(fee)||fee<0||fee>10000)return fail('Enter a valid delivery fee.');
-    if(!['within_6km','beyond_6km'].includes(zone))return fail('Choose a valid delivery zone.');
+    if(!['within_2km','from_2_1_to_4km','from_4_1_to_6km','beyond_6km'].includes(zone))return fail('Choose a valid delivery zone.');
+    const fixedFees={within_2km:0,from_2_1_to_4km:75,from_4_1_to_6km:150};
+    if(Object.prototype.hasOwnProperty.call(fixedFees,zone)&&fee!==fixedFees[zone])return fail('The delivery fee does not match the selected distance zone.');
     try{await env.DB.prepare('ALTER TABLE paws_brew_orders ADD COLUMN delivery_zone TEXT').run();}catch(error){if(!String(error).toLowerCase().includes('duplicate column'))throw error;}
     const row=await env.DB.prepare('SELECT * FROM paws_brew_orders WHERE id=?').bind(deliveryFeeRoute[1]).first();
     if(!row)return fail('Order not found.',404);
