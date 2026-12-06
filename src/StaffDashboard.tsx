@@ -442,7 +442,7 @@ export default function StaffDashboard() {
 
   async function saveDeliveryFee(order: Order) {
     const fee = Number(deliveryFeeDrafts[order.id] ?? order.deliveryFee ?? 0);
-    const zone = deliveryZoneDrafts[order.id] ?? order.deliveryZone ?? 'within_6km';
+    const zone = deliveryZoneDrafts[order.id] ?? order.deliveryZone ?? 'within_2km';
     setPaymentBusy(order.id); setMsg('');
     try { await api.put('/api/staff/orders/' + encodeURIComponent(order.id) + '/delivery-fee', { deliveryFee: fee, deliveryZone: zone }); setMsg('Delivery zone, fee, and final total saved. Copy the customer reply below and send it in your chat.'); await load(); }
     catch (error) { setMsg(error instanceof Error ? error.message : 'Could not save the delivery fee.'); }
@@ -676,11 +676,18 @@ export default function StaffDashboard() {
                 {order.method === 'Delivery' && order.paymentStatus !== 'verified' && (
                   <section className="staff-payment-panel">
                     <b>Confirm delivery fee</b>
-                    <p className="staff-muted">Choose the correct distance zone, enter the delivery charge, and save. Then copy the prepared customer reply below.</p>
+                    <p className="staff-muted">Choose the zone based on the customer's address. The first three zones set the fee automatically; for beyond 6 km, enter the third-party delivery quote.</p>
                     <label>Delivery zone
-                      <select value={deliveryZoneDrafts[order.id] ?? order.deliveryZone ?? 'within_6km'} onChange={event => setDeliveryZoneDrafts(current => ({ ...current, [order.id]: event.target.value }))}>
-                        <option value="within_6km">Within 6 km · Paws & Brew delivery</option>
-                        <option value="beyond_6km">Beyond 6 km · Third-party delivery</option>
+                      <select value={deliveryZoneDrafts[order.id] ?? order.deliveryZone ?? 'within_2km'} onChange={event => {
+                        const zone = event.target.value;
+                        setDeliveryZoneDrafts(current => ({ ...current, [order.id]: zone }));
+                        const fixedFee: Record<string, number> = { within_2km: 0, from_2_1_to_4km: 75, from_4_1_to_6km: 150 };
+                        if (zone in fixedFee) setDeliveryFeeDrafts(current => ({ ...current, [order.id]: String(fixedFee[zone]) }));
+                      }}>
+                        <option value="within_2km">Camella Milan to 2 km · Free delivery (₱0)</option>
+                        <option value="from_2_1_to_4km">2.1 km to 4 km · ₱75</option>
+                        <option value="from_4_1_to_6km">4.1 km to 6 km · ₱150</option>
+                        <option value="beyond_6km">Beyond 6 km · Third-party delivery (enter quoted fee)</option>
                       </select>
                     </label>
                     <label>Delivery fee (₱)
@@ -694,7 +701,7 @@ export default function StaffDashboard() {
                   <p className="staff-muted">{order.paymentStatus === 'awaiting_delivery_fee' ? 'Agree on the delivery fee with the customer first.' : order.paymentStatus === 'awaiting_payment' ? 'Send the payment QR code after the customer agrees to the final total.' : order.paymentStatus === 'verified' ? 'Staff marked payment as received.' : 'Payment will be confirmed manually by staff.'}</p>
                   {order.paymentStatus === 'awaiting_payment' && <button className="staff-verify-payment" disabled={paymentBusy === order.id} onClick={() => verifyPayment(order)}><ShieldCheck size={16} />{paymentBusy === order.id ? 'Saving…' : 'Mark payment received'}</button>}
                   {order.method === 'Delivery' && order.paymentStatus === 'awaiting_payment' && <button className="staff-copy-sms" onClick={async () => {
-                    const zone = order.deliveryZone === 'beyond_6km' ? 'Beyond 6 km · third-party delivery' : 'Within 6 km · Paws & Brew delivery';
+                    const zone = ({ within_2km: 'Camella Milan to 2 km', from_2_1_to_4km: '2.1 km to 4 km', from_4_1_to_6km: '4.1 km to 6 km', beyond_6km: 'Beyond 6 km · third-party delivery' } as Record<string, string>)[order.deliveryZone || ''] || 'Delivery distance to be confirmed';
                      const text = 'Hi ' + order.name + '! Thank you for your order ' + order.orderReference + '. Here is your order total: Subtotal: ' + peso(order.subtotal ?? (order.total - (order.deliveryFee || 0))) + '; Delivery zone: ' + zone + '; Delivery charge: ' + peso(order.deliveryFee || 0) + '; Total amount to pay: ' + peso(order.total) + '. Please reply to confirm if you agree with the total. Once confirmed, we will send the GCash QR code for payment. Thank you, Paws & Brew!';
                     try { await navigator.clipboard.writeText(text); setMsg('Delivery-fee confirmation message copied. Paste it into your customer chat.'); } catch { setMsg('Could not copy the message. Please copy the fee and total from this order card.'); }
                   }}>Copy customer reply · delivery fee & total</button>}
