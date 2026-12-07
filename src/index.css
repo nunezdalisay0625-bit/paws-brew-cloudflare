@@ -372,3 +372,20 @@ footer small { color: #c9b9a4; margin-top: 12px; }
   .staff-page .staff-export-controls { grid-template-columns: minmax(0, 1fr); }
   .staff-page .staff-export-button { width: 100%; }
 }
+
+
+/* Compact delivery-fee guide in customer checkout */
+.delivery-quote {
+  margin: 6px 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(13, 126, 119, 0.07);
+  color: #6f685b;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.order-modal .confirmation-note {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.visit-card p { line-height: 1.6; }
