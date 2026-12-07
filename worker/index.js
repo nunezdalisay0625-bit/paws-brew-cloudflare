@@ -236,25 +236,24 @@ export default {
      const row=await env.DB.prepare('SELECT prize_key AS prizeKey,prize_name AS prizeName,remaining FROM paws_brew_loyalty_inventory WHERE prize_key=?').bind(key).first();
      return json({ok:true,inventory:row});
     }
-    const loyaltyLookup=path.match(/^\\/api\\/staff\\/loyalty\\/([^/]+)$/);
-    if(loyaltyLookup&&method==='GET'){
+
+    const loyaltyParts=path.startsWith('/api/staff/loyalty/')?path.slice('/api/staff/loyalty/'.length).split('/'):[];
+    if(loyaltyParts.length===1&&method==='GET'){
      await ensureLoyaltyTables(env.DB);
-     const card=await env.DB.prepare('SELECT id,name,phone,email,stamps,scratch_balance AS scratchBalance,created_at AS createdAt FROM paws_brew_loyalty_cards WHERE id=?').bind(loyaltyLookup[1]).first();
+     const card=await env.DB.prepare('SELECT id,name,phone,email,stamps,scratch_balance AS scratchBalance,created_at AS createdAt FROM paws_brew_loyalty_cards WHERE id=?').bind(loyaltyParts[0]).first();
      if(!card)return fail('Loyalty card not found.',404);
      return json({card,owner:user.email===OWNER_EMAIL});
     }
-    const loyaltyStamp=path.match(/^\\/api\\/staff\\/loyalty\\/([^/]+)\\/stamp$/);
-    if(loyaltyStamp&&method==='POST'){
+    if(loyaltyParts.length===2&&loyaltyParts[1]==='stamp'&&method==='POST'){
      if(user.email!==OWNER_EMAIL)return fail('Only the loyalty program owner can award loyalty stamps.',403);
      await ensureLoyaltyTables(env.DB);
-     const card=await env.DB.prepare('SELECT id,stamps,scratch_balance FROM paws_brew_loyalty_cards WHERE id=?').bind(loyaltyStamp[1]).first();
+     const card=await env.DB.prepare('SELECT id,stamps,scratch_balance FROM paws_brew_loyalty_cards WHERE id=?').bind(loyaltyParts[0]).first();
      if(!card)return fail('Loyalty card not found.',404);
      const next=Number(card.stamps||0)+1,unlocked=next>=10?1:0,stamps=next>=10?0:next,created=stamp();
      await env.DB.prepare('UPDATE paws_brew_loyalty_cards SET stamps=?,scratch_balance=scratch_balance+?,updated_at=? WHERE id=?').bind(stamps,unlocked,created,card.id).run();
      await env.DB.prepare('INSERT INTO paws_brew_loyalty_stamp_log (id,card_id,awarded_by,created_at) VALUES (?,?,?,?)').bind(uuid(),card.id,user.email,created).run();
      return json({ok:true,cardId:card.id,stamps,scratchBalance:Number(card.scratch_balance||0)+unlocked,scratchUnlocked:!!unlocked});
     }
-
     if(path==='/api/staff/push/config'&&method==='GET'){
     return json({publicKey:env.VAPID_PUBLIC_KEY||''});
    }
