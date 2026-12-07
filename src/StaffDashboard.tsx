@@ -198,6 +198,24 @@ function smsForReservation(reservation: Reservation, status: string) {
   }
 }
 
+function csvCell(value: unknown) {
+  const text = value === null || value === undefined ? '' : String(value);
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+function downloadCsv(filename: string, headers: string[], rows: unknown[][]) {
+  const csv = '\uFEFF' + [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 function urlBase64ToUint8Array(value: string) {
   const padding = '='.repeat((4 - value.length % 4) % 4);
   const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -222,6 +240,8 @@ export default function StaffDashboard() {
   const [msg, setMsg] = useState('');
   const [filter, setFilter] = useState('active');
   const [reportPeriod, setReportPeriod] = useState<'today' | 'week' | 'month'>('today');
+  const [exportMonth, setExportMonth] = useState(manilaDateKey(new Date()).slice(0, 7));
+  const [exportType, setExportType] = useState('all');
   const [reservationFilter, setReservationFilter] = useState('all');
   const [reservationReportStatus, setReservationReportStatus] = useState('all');
   const [reservationTypeFilter, setReservationTypeFilter] = useState('all');
@@ -555,6 +575,58 @@ export default function StaffDashboard() {
         : order.status === filter)),
     [orders, filter]
   );
+
+  function exportDashboardReport() {
+    const inMonth = (value: string) => {
+      const date = new Date(value);
+      return !Number.isNaN(date.getTime()) && manilaDateKey(date).slice(0, 7) === exportMonth;
+    };
+    const monthOrders = orders.filter(order => inMonth(order.createdAt));
+    const monthReservations = serviceReservations.filter(reservation => inMonth(reservation.createdAt));
+    const safeMonth = exportMonth || manilaDateKey(new Date()).slice(0, 7);
+    const filename = 'paws-and-brew-' + safeMonth;
+
+    if (exportType === 'orders') {
+      downloadCsv(filename + '-orders.csv',
+        ['Order number','Order date','Customer name','Mobile number','Order type','Delivery address','Items','Subtotal (PHP)','Delivery fee (PHP)','Total (PHP)','Payment status','Order status','Notes'],
+        monthOrders.map(order => [order.orderReference, order.createdAt, order.name, order.phone, order.method, order.address || '', order.items.map(item => item.quantity + ' x ' + item.name + ' (' + peso(item.price * item.quantity) + ')').join('; '), order.subtotal ?? '', order.deliveryFee ?? '', order.total, paymentStatusLabel(order.paymentStatus), order.status, order.notes || ''])
+      );
+      return;
+    }
+
+    if (exportType === 'sales') {
+      const daily = new Map<string, { count: number; sales: number }>();
+      monthOrders.forEach(order => {
+        const key = manilaDateKey(new Date(order.createdAt));
+        const entry = daily.get(key) || { count: 0, sales: 0 };
+        entry.count += 1;
+        if (order.status !== 'cancelled') entry.sales += Number(order.total || 0);
+        daily.set(key, entry);
+      });
+      const rows = Array.from(daily.entries()).sort((a,b) => a[0].localeCompare(b[0])).map(([date, value]) => [date, value.count, value.sales.toFixed(2)]);
+      const totalSales = monthOrders.reduce((sum, order) => sum + (order.status === 'cancelled' ? 0 : Number(order.total || 0)), 0);
+      rows.push(['MONTH TOTAL', monthOrders.length, totalSales.toFixed(2)]);
+      downloadCsv(filename + '-sales-summary.csv', ['Date','Number of orders','Sales (PHP)'], rows);
+      return;
+    }
+
+    if (exportType === 'coffee_bar' || exportType === 'bulk_order') {
+      const selected = monthReservations.filter(reservation => reservation.requestType === exportType);
+      downloadCsv(filename + '-' + (exportType === 'coffee_bar' ? 'coffee-cocktail-reservations' : 'bulk-orders') + '.csv',
+        ['Request type','Customer name','Mobile number','Event / required date','Time','Location / delivery address','Guests / quantity','Request details','Status','Date recorded'],
+        selected.map(item => [item.requestType === 'bulk_order' ? 'Bulk order' : 'Coffee & cocktail bar reservation', item.name, item.phone, item.date, item.time, item.location || '', item.guests || '', item.details || item.notes || '', reservationStatusLabel(item.status), item.createdAt])
+      );
+      return;
+    }
+
+    downloadCsv(filename + '-all-dashboard-records.csv',
+      ['Record type','Reference','Date recorded','Customer name','Mobile number','Details / items','Location / address','Subtotal (PHP)','Delivery fee (PHP)','Total (PHP)','Payment status','Status'],
+      [
+        ...monthOrders.map(order => ['Online order', order.orderReference, order.createdAt, order.name, order.phone, order.items.map(item => item.quantity + ' x ' + item.name).join('; '), order.address || '', order.subtotal ?? '', order.deliveryFee ?? '', order.total, paymentStatusLabel(order.paymentStatus), order.status]),
+        ...monthReservations.map(item => [item.requestType === 'bulk_order' ? 'Bulk order' : 'Coffee & cocktail bar reservation', item.id, item.createdAt, item.name, item.phone, item.details || item.notes || '', item.location || '', '', '', '', '', reservationStatusLabel(item.status)])
+      ]
+    );
+  }
 
   if (checking) {
     return <main className="staff-page"><div className="staff-panel">Checking staff access…</div></main>;
@@ -939,6 +1011,37 @@ export default function StaffDashboard() {
         <p className="staff-report-note">
           Select a status to see the count of coffee and cocktail bar reservations and bulk orders.
         </p>
+      </section>
+
+      <section className="staff-section staff-export-report">
+        <div className="staff-section-head">
+          <div>
+            <p className="staff-eyebrow">REPORT DOWNLOADS</p>
+            <h2>Generate dashboard reports</h2>
+          </div>
+          <span className="staff-muted">CSV · Excel / Google Sheets compatible</span>
+        </div>
+        <div className="staff-export-panel">
+          <p className="staff-muted">Choose a month and the information you want to export. Reports use records currently available in the dashboard and Philippine time.</p>
+          <div className="staff-export-controls">
+            <label htmlFor="export-month">Report month
+              <input id="export-month" type="month" value={exportMonth} onChange={event => setExportMonth(event.target.value)} />
+            </label>
+            <label htmlFor="export-type">Report type
+              <select id="export-type" value={exportType} onChange={event => setExportType(event.target.value)}>
+                <option value="all">All dashboard records</option>
+                <option value="orders">Online orders</option>
+                <option value="sales">Daily sales summary</option>
+                <option value="coffee_bar">Coffee & cocktail bar reservations</option>
+                <option value="bulk_order">Bulk orders</option>
+              </select>
+            </label>
+          </div>
+          <button className="staff-verify-payment staff-export-button" type="button" onClick={exportDashboardReport} disabled={!exportMonth}>
+            Download CSV report
+          </button>
+          <small className="staff-report-note">Cancelled orders are included in the order count, but excluded from sales totals. Service request reports include staff-entered records only.</small>
+        </div>
       </section>
 
       <footer className="staff-footer">
