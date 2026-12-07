@@ -369,7 +369,7 @@ export default function StaffDashboard() {
       setLoyaltyRewards(result.data?.rewards||[]);
       setLoyaltyOwner(!!result.data?.owner);
       setLoyaltyCode(code);
-    } catch(err) {setLoyaltyMessage(err instanceof Error?err.message:'Loyalty card not found. Scan the customer's QR code and try again.');}
+    } catch(err) {setLoyaltyMessage(err instanceof Error?err.message:'Loyalty card not found. Scan the customer QR code and try again.');}
     finally {setLoyaltyBusy(false);}
   }
 
