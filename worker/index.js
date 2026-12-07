@@ -89,8 +89,8 @@ async function body(request){try{return await request.json()}catch{return null}}
 const loyaltyPrizes=[
  {key:'free_coffee',name:'Free coffee',initial:15},
  {key:'free_drink',name:'Free drink of choice',initial:15},
- {key:'discount_10',name:'10% off on next visit',initial:10},
- {key:'discount_20',name:'20% off on next visit',initial:10}
+ {key:'discount_10',name:'10% off on next order',initial:10},
+ {key:'discount_20',name:'20% off on next order',initial:10}
 ];
 const OWNER_EMAIL='nunezdalisay0625@gmail.com';
 async function ensureLoyaltyTables(db){
@@ -242,6 +242,7 @@ export default {
 
     const loyaltyRewardParts=path.startsWith('/api/staff/loyalty/rewards/')?path.slice('/api/staff/loyalty/rewards/'.length).split('/'):[];
     if(loyaltyRewardParts.length===2&&loyaltyRewardParts[1]==='redeem'&&method==='PUT'){
+     if(user.email!==OWNER_EMAIL)return fail('Only the loyalty program owner can mark rewards as redeemed.',403);
      await ensureLoyaltyTables(env.DB);
      const result=await env.DB.prepare('UPDATE paws_brew_loyalty_rewards SET redeemed_at=?,redeemed_by=? WHERE id=? AND redeemed_at IS NULL').bind(stamp(),user.email,loyaltyRewardParts[0]).run();
      if(!result.meta.changes)return fail('Reward not found or already redeemed.',409);
