@@ -330,7 +330,7 @@ function App() {
             <Truck />
             <div>
               <b>Delivery arrangements</b>
-              <p>Nearby deliveries are arranged directly with our team. Orders beyond 6 km may require a third-party delivery service. We’ll confirm the delivery charge before you pay.</p>
+              <p>Delivery fees are based on distance from Camella Milan: up to 1 km · Free; 1.2–2 km · ₱75; 2.1–4 km · ₱150. Beyond 4 km · third-party rider (quoted separately). We’ll confirm your exact delivery fee and total before payment.</p>
             </div>
           </div>
           <div className="visit-card">
@@ -402,7 +402,7 @@ function App() {
                       {orderForm.method === 'Delivery' && (
                         <>
                           <label>Complete delivery address<input required value={orderForm.address} onChange={e => setOrderForm({ ...orderForm, address: e.target.value })} placeholder="House number, street, subdivision, barangay, landmark" /></label>
-                          <p className="delivery-quote">Please provide your complete address. We’ll check the distance; orders beyond 6 km may be handled by a third-party delivery service. The delivery fee will be confirmed with you before payment.</p>
+                          <p className="delivery-quote">Please provide your complete address. Delivery fees are based on distance from Camella Milan: up to 1 km is free; 1.2–2 km is ₱75; 2.1–4 km is ₱150; beyond 4 km requires a third-party rider and a separate quote. We’ll confirm your fee before payment.</p>
                         </>
                       )}
                       <label>Order notes (optional)<textarea rows={2} value={orderForm.notes} onChange={e => setOrderForm({ ...orderForm, notes: e.target.value })} placeholder="Special instructions or preferences" /></label>
@@ -411,7 +411,7 @@ function App() {
                         <div><span>Delivery fee</span><b>{orderForm.method === 'Delivery' ? 'To be confirmed' : '₱0'}</b></div>
                         <div className="grand-total"><span>Subtotal before delivery</span><b>₱{orderTotal}</b></div>
                       </div>
-                      <p className="confirmation-note">Submit your delivery request to receive an order number. Our staff will confirm availability, delivery charge, and final total with you, then send the GCash QR code. Please pay only after the final amount is confirmed.</p>
+                      <p className="confirmation-note">This is an order request, not a confirmed order. Our team will check availability and your delivery distance, confirm the delivery charge and final total, then send the GCash QR code. Please pay only after the final amount is confirmed.</p>
                       {orderError && <p className="form-error">{orderError} <a href={FACEBOOK} target="_blank" rel="noreferrer">Message us</a></p>}
                       <button className="primary-btn submit-btn" disabled={orderSending}>{orderSending ? 'Submitting order…' : 'Submit order request'} <ArrowRight size={18} /></button>
                     </form>
