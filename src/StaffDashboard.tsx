@@ -1134,7 +1134,7 @@ export default function StaffDashboard() {
           <span className="staff-muted">10 visits = 1 scratch card</span>
         </div>
         <div className="staff-loyalty-panel">
-          <p className="staff-muted">Scan the customer's QR code with a QR scanner, or enter the card code shown in the QR. Staff can look up cards; only the owner account can award visit stamps.</p>
+          <p className="staff-muted">Scan the customer's QR code with a QR scanner, or enter the card code shown in the QR. Staff can look up cards; only the owner account can award order stamps.</p>
           <div className="staff-loyalty-lookup">
             <label>Customer QR / card code<input value={loyaltyCode} onChange={e=>setLoyaltyCode(e.target.value)} placeholder="Scan or enter loyalty card code"/></label>
             <button className="staff-secondary" onClick={()=>lookupLoyaltyCard()} disabled={loyaltyBusy||!loyaltyCode.trim()}>{loyaltyBusy?'Checking…':'Find card'}</button>
@@ -1143,8 +1143,8 @@ export default function StaffDashboard() {
           {loyaltyCameraOn&&<div className="staff-loyalty-camera"><video ref={loyaltyVideoRef} playsInline muted/><small>Point the camera at the customer's loyalty QR code.</small></div>}
           {loyaltyCard&&<div className="staff-loyalty-customer">
             <b>{loyaltyCard.name}</b><span>{loyaltyCard.phone}</span>
-            <div className="staff-loyalty-progress">{loyaltyCard.stamps} / 10 visit stamps · {loyaltyCard.scratchBalance} scratch card(s) available</div>
-            {loyaltyOwner?<button className="staff-verify-payment" onClick={awardLoyaltyStamp} disabled={loyaltyBusy}>Approve visit & add one stamp</button>:<small>Stamp awarding is restricted to the loyalty program owner.</small>}
+            <div className="staff-loyalty-progress">{loyaltyCard.stamps} / 10 order stamps · {loyaltyCard.scratchBalance} scratch card(s) available</div>
+            {loyaltyOwner?<button className="staff-verify-payment" onClick={awardLoyaltyStamp} disabled={loyaltyBusy}>Approve order & add one stamp</button>:<small>Stamp awarding is restricted to the loyalty program owner.</small>}
             <div className="staff-loyalty-rewards"><b>Scratch-card rewards</b>{loyaltyRewards.length?loyaltyRewards.map(item=><div key={item.id}><span>{item.prizeName}</span>{item.redeemedAt?<small>Redeemed</small>:<button className="staff-secondary" disabled={loyaltyBusy} onClick={()=>redeemLoyaltyReward(item.id)}>Mark redeemed</button>}</div>):<small>No scratch-card rewards yet.</small>}</div>
           </div>}
           {loyaltyMessage&&<p className="staff-loyalty-message" role="status">{loyaltyMessage}</p>}
