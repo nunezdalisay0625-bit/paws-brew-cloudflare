@@ -389,3 +389,73 @@ footer small { color: #c9b9a4; margin-top: 12px; }
   line-height: 1.55;
 }
 .visit-card p { line-height: 1.6; }
+
+
+/* Paws & Brew digital loyalty experience */
+.loyalty-page {
+  min-height: 100vh;
+  padding: 28px 16px 56px;
+  box-sizing: border-box;
+  background: linear-gradient(145deg, #fffaf0, #f4e7c8);
+  color: #39291d;
+}
+.loyalty-back { display: inline-block; max-width: 720px; margin: 0 auto 18px; color: #087f78; font-weight: 700; text-decoration: none; }
+.loyalty-card-shell {
+  width: min(100%, 560px);
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: clamp(22px, 5vw, 36px);
+  border: 1px solid #e6dcc8;
+  border-radius: 24px;
+  background: #fffdf7;
+  box-shadow: 0 16px 48px rgba(67, 47, 25, .08);
+}
+.loyalty-card-shell h1 { margin: 10px 0 8px; font-size: clamp(30px, 7vw, 42px); line-height: 1.12; }
+.loyalty-card-shell > p { color: #746a5e; line-height: 1.6; }
+.loyalty-form { display: grid; gap: 15px; margin-top: 24px; }
+.loyalty-form label { display: grid; gap: 7px; color: #4b3929; font-size: 13px; font-weight: 750; }
+.loyalty-form input { width: 100%; min-height: 48px; box-sizing: border-box; padding: 12px 14px; border: 1px solid #d9ceb8; border-radius: 12px; background: white; color: #352b20; font: inherit; }
+.loyalty-form button { width: 100%; justify-content: center; }
+.loyalty-privacy,.loyalty-card-shell small { display: block; margin-top: 12px; color: #82786c; font-size: 12px; line-height: 1.55; }
+.loyalty-error { color: #a52b25 !important; font-size: 13px; }
+.loyalty-customer { display: grid; gap: 4px; margin: 18px 0; padding: 15px; border-radius: 14px; background: #f7efd9; }
+.loyalty-customer b { font-size: 20px; }
+.loyalty-customer span { color: #756b5f; }
+.loyalty-progress,.loyalty-scratch,.loyalty-history { margin-top: 16px; padding: 17px; border: 1px solid #e8dfcd; border-radius: 16px; background: white; }
+.loyalty-progress-head { display: flex; justify-content: space-between; gap: 10px; }
+.loyalty-progress-head strong { color: #087f78; }
+.loyalty-stamp-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 9px; margin: 16px 0 8px; }
+.loyalty-stamp-grid span { display: grid; place-items: center; aspect-ratio: 1; border: 1px dashed #cbbd9e; border-radius: 50%; color: #a19684; font-weight: 800; }
+.loyalty-stamp-grid span.earned { border-style: solid; border-color: #0d8279; background: #e4f2ed; color: #087f78; }
+.loyalty-qr { display: grid; justify-items: center; gap: 8px; margin-top: 16px; padding: 18px; border-radius: 16px; background: white; border: 1px solid #e8dfcd; text-align: center; }
+.loyalty-qr img { width: min(100%, 230px); aspect-ratio: 1; object-fit: contain; }
+.loyalty-scratch h2 { margin: 8px 0; font-size: 22px; }
+.loyalty-scratch-button { width: 100%; min-height: 54px; border: 0; border-radius: 13px; background: #0b8279; color: white; font: inherit; font-weight: 800; padding: 13px; }
+.loyalty-prize-reveal { display: grid; gap: 8px; margin-top: 14px; padding: 18px; border-radius: 13px; background: #fff1c8; text-align: center; }
+.loyalty-prize-reveal small { margin: 0; color: #86641c; font-weight: 900; letter-spacing: .12em; }
+.loyalty-prize-reveal strong { font-family: Georgia,serif; font-size: 25px; color: #573c1d; }
+.loyalty-prize-reveal span { color: #746a5e; font-size: 12px; }
+.loyalty-history > div { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid #eee7da; }
+.loyalty-history > div:last-child { border: 0; }
+.loyalty-history > div small { margin: 0; white-space: nowrap; }
+.loyalty-copy { width: 100%; margin-top: 16px; padding: 13px; border: 1px solid #0b8279; border-radius: 12px; background: transparent; color: #087f78; font: inherit; font-weight: 750; }
+.staff-loyalty-panel { display: grid; gap: 14px; margin: 14px 0; padding: 18px; border: 1px solid #e6ddca; border-radius: 18px; background: #fffdf7; }
+.staff-loyalty-panel h3,.staff-loyalty-panel p { margin: 0; }
+.staff-loyalty-lookup { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 10px; align-items: end; }
+.staff-loyalty-lookup label { display: grid; gap: 7px; min-width: 0; color: #4a3828; font-size: 13px; font-weight: 750; }
+.staff-loyalty-lookup input,.staff-loyalty-lookup select { width: 100%; min-width: 0; min-height: 46px; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d9ceb8; border-radius: 11px; background: white; font: inherit; }
+.staff-loyalty-customer { display: grid; gap: 8px; padding: 15px; border-radius: 13px; background: #f7efd9; }
+.staff-loyalty-progress { color: #087f78; font-weight: 750; }
+.staff-loyalty-message { color: #087f78; font-weight: 700; }
+.staff-loyalty-inventory { display: grid; gap: 8px; }
+.staff-loyalty-inventory > div { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid #eee7da; }
+.staff-loyalty-replenish { grid-template-columns: minmax(0,1fr) minmax(100px,.5fr) auto; }
+.staff-loyalty-camera { display: grid; gap: 8px; }
+.staff-loyalty-camera video { width: 100%; max-height: 280px; object-fit: cover; border-radius: 14px; background: #161616; }
+.staff-loyalty-rewards { display: grid; gap: 8px; }
+.staff-loyalty-rewards > div { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid #eee7da; }
+.staff-loyalty-rewards small { color: #756b5f; }
+@media(max-width:650px) {
+ .staff-loyalty-lookup,.staff-loyalty-replenish { grid-template-columns: minmax(0,1fr); }
+ .staff-loyalty-lookup button { width: 100%; }
+}
