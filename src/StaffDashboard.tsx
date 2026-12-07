@@ -763,10 +763,12 @@ export default function StaffDashboard() {
           <span className="staff-muted">{pendingReservations} pending · staff-managed records</span>
         </div>
 
-        <form className="staff-payment-panel" onSubmit={createReservationRecord}>
-          <b>Add a service request</b>
-          <p className="staff-muted">Enter requests received by phone, Messenger, or in person. These records are for staff tracking only and are not submitted by customers through the website.</p>
-          <label>Request type
+        <form className="staff-service-form" onSubmit={createReservationRecord}>
+          <div className="staff-form-intro">
+            <b>Add a service request</b>
+            <p>Record requests received by phone, Messenger, or in person. These entries are for staff tracking only and are not submitted by customers through the website.</p>
+          </div>
+          <label className="staff-form-field-wide">Request type
             <select value={reservationForm.requestType} onChange={event => setReservationForm(current => ({ ...current, requestType: event.target.value }))}>
               <option value="coffee_bar">Coffee & cocktail bar reservation</option>
               <option value="bulk_order">Bulk order</option>
@@ -778,29 +780,29 @@ export default function StaffDashboard() {
           <label>Mobile number
             <input required type="tel" value={reservationForm.phone} onChange={event => setReservationForm(current => ({ ...current, phone: event.target.value }))} placeholder="09XX XXX XXXX" />
           </label>
-          <div className="staff-reservation-details">
-            <label>Event / required date
-              <input required type="date" value={reservationForm.date} onChange={event => setReservationForm(current => ({ ...current, date: event.target.value }))} />
-            </label>
-            <label>Time
-              <input required type="time" value={reservationForm.time} onChange={event => setReservationForm(current => ({ ...current, time: event.target.value }))} />
-            </label>
-          </div>
-          <label>Location / delivery address
+          <label>Event / required date
+            <input required type="date" value={reservationForm.date} onChange={event => setReservationForm(current => ({ ...current, date: event.target.value }))} />
+          </label>
+          <label>Time
+            <input required type="time" value={reservationForm.time} onChange={event => setReservationForm(current => ({ ...current, time: event.target.value }))} />
+          </label>
+          <label className="staff-form-field-wide">Location / delivery address
             <input required value={reservationForm.location} onChange={event => setReservationForm(current => ({ ...current, location: event.target.value }))} placeholder="Event venue or delivery address" />
           </label>
-          <label>Number of guests / quantity (optional)
+          <label className="staff-form-field-wide">Number of guests / quantity (optional)
             <input type="number" min="1" value={reservationForm.guests} onChange={event => setReservationForm(current => ({ ...current, guests: event.target.value }))} />
           </label>
-          <label>Event details / items requested
-            <textarea required rows={3} value={reservationForm.details} onChange={event => setReservationForm(current => ({ ...current, details: event.target.value }))} placeholder="Package, menu items, drinks, setup, special instructions, etc." />
+          <label className="staff-form-field-wide">Event details / items requested
+            <textarea required rows={4} value={reservationForm.details} onChange={event => setReservationForm(current => ({ ...current, details: event.target.value }))} placeholder="Package, menu items, drinks, setup, special instructions, etc." />
           </label>
-          <button className="staff-verify-payment" type="submit" disabled={reservationCreateBusy}>
-            {reservationCreateBusy ? 'Saving record…' : 'Add service request'}
-          </button>
+          <div className="staff-form-submit">
+            <button className="staff-verify-payment" type="submit" disabled={reservationCreateBusy}>
+              {reservationCreateBusy ? 'Saving record…' : 'Add service request'}
+            </button>
+          </div>
         </form>
 
-        <div className="staff-report-controls staff-reservation-filter">
+        <div className="staff-service-filters">
           <label>Request type
             <select value={reservationTypeFilter} onChange={event => setReservationTypeFilter(event.target.value)}>
               <option value="all">All service requests</option>
