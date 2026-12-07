@@ -81,6 +81,94 @@ const menu: Array<{ category: string; note?: string; items: [string, number][] }
   },
 ];
 
+
+function LoyaltyPortal() {
+  const path=window.location.pathname.replace(/\\/+$/, '') || '/';
+  const params=new URLSearchParams(window.location.search);
+  const [name,setName]=useState('');
+  const [phone,setPhone]=useState('');
+  const [email,setEmail]=useState('');
+  const [token]=useState(params.get('token')||'');
+  const [card,setCard]=useState<any>(null);
+  const [rewards,setRewards]=useState<any[]>([]);
+  const [error,setError]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [revealed,setRevealed]=useState('');
+  const [copied,setCopied]=useState(false);
+  const cardUrl=token ? window.location.origin+'/loyalty/card?token='+encodeURIComponent(token) : '';
+  async function register(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();setBusy(true);setError('');
+    try {
+      const result=await api.post('/api/loyalty/register',{name,phone,email});
+      const nextToken=String(result.data?.token||'');
+      if(!nextToken)throw new Error('Your loyalty card could not be created. Please try again.');
+      window.location.href='/loyalty/card?token='+encodeURIComponent(nextToken);
+    } catch(err) {setError(err instanceof Error?err.message:'Registration failed. Please try again.');}
+    finally {setBusy(false);}
+  }
+  async function loadCard(currentToken:string) {
+    setBusy(true);setError('');
+    try {
+      const result=await api.get('/api/loyalty/card?token='+encodeURIComponent(currentToken));
+      setCard(result.data.card);setRewards(result.data.rewards||[]);
+    } catch(err) {setError(err instanceof Error?err.message:'Could not load your loyalty card.');}
+    finally {setBusy(false);}
+  }
+  async function scratch() {
+    if(!token||busy)return;
+    setBusy(true);setError('');
+    try {
+      const result=await api.post('/api/loyalty/scratch',{token});
+      setRevealed(String(result.data?.reward?.prizeName||''));
+      await loadCard(token);
+    } catch(err) {setError(err instanceof Error?err.message:'Could not open your scratch card.');}
+    finally {setBusy(false);}
+  }
+  useEffect(()=>{if(path==='/loyalty/card'&&token)loadCard(token);},[]);
+  async function copyLink() {
+    try {await navigator.clipboard.writeText(cardUrl);setCopied(true);} catch {setError('Please copy this page link from your browser address bar.');}
+  }
+  const qrUrl=card?.id ? 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=12&data='+encodeURIComponent(card.id) : '';
+  return <main className="loyalty-page">
+    <a className="loyalty-back" href="/">← Paws & Brew</a>
+    <section className="loyalty-card-shell">
+      <span className="eyebrow dark">PAWS & BREW REWARDS</span>
+      {path==='/loyalty/register' ? <>
+        <h1>Join our loyalty club</h1>
+        <p>Register once to receive your personal digital loyalty card. Earn one stamp for every visit, regardless of purchase amount.</p>
+        <form className="loyalty-form" onSubmit={register}>
+          <label>Full name<input required minLength={2} maxLength={100} value={name} onChange={e=>setName(e.target.value)} placeholder="Your full name"/></label>
+          <label>Mobile number<input required type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="09XX XXX XXXX"/></label>
+          <label>Email address (optional)<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label>
+          {error&&<p className="loyalty-error">{error}</p>}
+          <button className="primary-btn" disabled={busy}>{busy?'Creating card…':'Create my loyalty card'}</button>
+        </form>
+        <small className="loyalty-privacy">Your card details are view-only after registration. Keep your personal card link private.</small>
+      </> : <>
+        <h1>Your digital loyalty card</h1>
+        {busy&&!card?<p>Loading your card…</p>:error&&!card?<p className="loyalty-error">{error}</p>:card&&<>
+          <div className="loyalty-customer"><b>{card.name}</b><span>{card.phone}</span></div>
+          <div className="loyalty-progress">
+            <div className="loyalty-progress-head"><b>Visit stamps</b><strong>{card.stamps} / 10</strong></div>
+            <div className="loyalty-stamp-grid">{Array.from({length:10},(_,i)=><span key={i} className={i<card.stamps?'earned':''}>{i<card.stamps?'🐾':i+1}</span>)}</div>
+            <small>One stamp per visit. Every 10 visits unlocks one scratch card.</small>
+          </div>
+          <div className="loyalty-qr"><img src={qrUrl} alt="Your loyalty QR code"/><b>Your personal QR code</b><small>Show this code to Paws & Brew staff when you visit.</small></div>
+          <div className="loyalty-scratch">
+            <span className="eyebrow dark">SCRATCH & WIN</span>
+            <h2>{card.scratchBalance} scratch card{card.scratchBalance===1?'':'s'} available</h2>
+            {card.scratchBalance>0?<button className="loyalty-scratch-button" disabled={busy} onClick={scratch}>{busy?'Opening…':'Tap to scratch and reveal your prize'}</button>:<p>Complete 10 visits to unlock your next scratch card.</p>}
+            {revealed&&<div className="loyalty-prize-reveal"><small>YOU WON!</small><strong>{revealed}</strong><span>Show this reward to Paws & Brew staff to redeem it.</span></div>}
+            {error&&<p className="loyalty-error">{error}</p>}
+          </div>
+          <div className="loyalty-history"><b>Your rewards</b>{rewards.length?rewards.map((r:any)=><div key={r.id}><span>{r.prize_name}</span><small>{new Date(r.created_at).toLocaleDateString('en-PH')}</small></div>):<p>No rewards yet. Keep visiting!</p>}</div>
+          <button className="loyalty-copy" onClick={copyLink}>{copied?'Card link copied':'Copy my private card link'}</button>
+        </>}
+      </>}
+    </section>
+  </main>;
+}
+
 function App() {
   const [activeCategory, setActiveCategory] = useState('All');
   const [cart, setCart] = useState<Array<{ name: string; price: number; quantity: number }>>([]);
@@ -165,6 +253,7 @@ function App() {
 
   const normalizedPath = window.location.pathname.replace(/\/+$/, "") || "/";
   if (normalizedPath === "/staff" || normalizedPath === "/staff/index.html" || window.location.hash === "#staff") return <StaffDashboard />;
+  if (normalizedPath === "/loyalty/register" || normalizedPath === "/loyalty/card") return <LoyaltyPortal />;
 
   return (
     <div className="site-shell">
@@ -356,6 +445,7 @@ function App() {
         <a href={FACEBOOK} target="_blank" rel="noreferrer">
           Message us
         </a>
+        <a href="/loyalty/register">Join our loyalty club</a>
         <small>© {new Date().getFullYear()} Paws & Brew · San Pedro, Laguna</small>
       </footer>
 
