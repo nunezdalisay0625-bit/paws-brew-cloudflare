@@ -97,7 +97,9 @@ async function ensureLoyaltyTables(db){
  await db.prepare("CREATE TABLE IF NOT EXISTS paws_brew_loyalty_cards (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT, stamps INTEGER NOT NULL DEFAULT 0, scratch_balance INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS paws_brew_loyalty_stamp_log (id TEXT PRIMARY KEY, card_id TEXT NOT NULL, awarded_by TEXT NOT NULL, created_at TEXT NOT NULL)").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS paws_brew_loyalty_inventory (prize_key TEXT PRIMARY KEY, prize_name TEXT NOT NULL, remaining INTEGER NOT NULL, updated_at TEXT NOT NULL)").run();
- await db.prepare("CREATE TABLE IF NOT EXISTS paws_brew_loyalty_rewards (id TEXT PRIMARY KEY, card_id TEXT NOT NULL, prize_key TEXT NOT NULL, prize_name TEXT NOT NULL, created_at TEXT NOT NULL)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS paws_brew_loyalty_rewards (id TEXT PRIMARY KEY, card_id TEXT NOT NULL, prize_key TEXT NOT NULL, prize_name TEXT NOT NULL, created_at TEXT NOT NULL, redeemed_at TEXT, redeemed_by TEXT)").run();
+ try{await db.prepare('ALTER TABLE paws_brew_loyalty_rewards ADD COLUMN redeemed_at TEXT').run();}catch(error){if(!String(error).toLowerCase().includes('duplicate column'))throw error;}
+ try{await db.prepare('ALTER TABLE paws_brew_loyalty_rewards ADD COLUMN redeemed_by TEXT').run();}catch(error){if(!String(error).toLowerCase().includes('duplicate column'))throw error;}
  for(const prize of loyaltyPrizes){
   await db.prepare('INSERT OR IGNORE INTO paws_brew_loyalty_inventory (prize_key,prize_name,remaining,updated_at) VALUES (?,?,?,?)').bind(prize.key,prize.name,prize.initial,stamp()).run();
  }
@@ -169,7 +171,7 @@ export default {
     await ensureLoyaltyTables(env.DB);
     const card=await getLoyaltyCard(env.DB,url.searchParams.get('token')||'');
     if(!card)return fail('This loyalty card link is invalid. Please use the private link sent after registration.',404);
-    const {results:rewards=[]}=await env.DB.prepare('SELECT id,prize_name,created_at FROM paws_brew_loyalty_rewards WHERE card_id=? ORDER BY created_at DESC').bind(card.id).all();
+    const {results:rewards=[]}=await env.DB.prepare('SELECT id,prize_name,created_at,redeemed_at FROM paws_brew_loyalty_rewards WHERE card_id=? ORDER BY created_at DESC').bind(card.id).all();
     return json({ok:true,card:{...card,scratchBalance:Number(card.scratch_balance||0)},rewards});
    }
    if(path==='/api/loyalty/scratch'&&method==='POST'){
@@ -237,12 +239,21 @@ export default {
      return json({ok:true,inventory:row});
     }
 
+
+    const loyaltyRewardParts=path.startsWith('/api/staff/loyalty/rewards/')?path.slice('/api/staff/loyalty/rewards/'.length).split('/'):[];
+    if(loyaltyRewardParts.length===2&&loyaltyRewardParts[1]==='redeem'&&method==='PUT'){
+     await ensureLoyaltyTables(env.DB);
+     const result=await env.DB.prepare('UPDATE paws_brew_loyalty_rewards SET redeemed_at=?,redeemed_by=? WHERE id=? AND redeemed_at IS NULL').bind(stamp(),user.email,loyaltyRewardParts[0]).run();
+     if(!result.meta.changes)return fail('Reward not found or already redeemed.',409);
+     return json({ok:true,rewardId:loyaltyRewardParts[0],redeemed:true});
+    }
     const loyaltyParts=path.startsWith('/api/staff/loyalty/')?path.slice('/api/staff/loyalty/'.length).split('/'):[];
     if(loyaltyParts.length===1&&method==='GET'){
      await ensureLoyaltyTables(env.DB);
      const card=await env.DB.prepare('SELECT id,name,phone,email,stamps,scratch_balance AS scratchBalance,created_at AS createdAt FROM paws_brew_loyalty_cards WHERE id=?').bind(loyaltyParts[0]).first();
      if(!card)return fail('Loyalty card not found.',404);
-     return json({card,owner:user.email===OWNER_EMAIL});
+     const {results:rewards=[]}=await env.DB.prepare('SELECT id,prize_name AS prizeName,created_at AS createdAt,redeemed_at AS redeemedAt FROM paws_brew_loyalty_rewards WHERE card_id=? ORDER BY created_at DESC').bind(loyaltyParts[0]).all();
+     return json({card,rewards,owner:user.email===OWNER_EMAIL});
     }
     if(loyaltyParts.length===2&&loyaltyParts[1]==='stamp'&&method==='POST'){
      if(user.email!==OWNER_EMAIL)return fail('Only the loyalty program owner can award loyalty stamps.',403);
