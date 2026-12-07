@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import StaffDashboard from './StaffDashboard';
 import { api } from './lib/api';
 import {
