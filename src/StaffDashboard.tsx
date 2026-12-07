@@ -264,6 +264,9 @@ export default function StaffDashboard() {
   const [loyaltyBusy, setLoyaltyBusy] = useState(false);
   const [loyaltyPrize, setLoyaltyPrize] = useState('free_coffee');
   const [loyaltyAddQty, setLoyaltyAddQty] = useState('10');
+  const [loyaltyCameraOn, setLoyaltyCameraOn] = useState(false);
+  const loyaltyVideoRef = useRef<HTMLVideoElement>(null);
+  const loyaltyStreamRef = useRef<MediaStream | null>(null);
   const knownReservationIds = useRef<Set<string>>(new Set());
   const initialReservationsLoaded = useRef(true);
 
@@ -302,6 +305,43 @@ export default function StaffDashboard() {
     }
   }
 
+
+
+  async function startLoyaltyScanner() {
+    try {
+      const BarcodeDetectorCtor=(window as any).BarcodeDetector;
+      if(!BarcodeDetectorCtor)throw new Error('QR camera scanning is not supported by this browser. Use a QR scanner app and enter the scanned card code instead.');
+      const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});
+      loyaltyStreamRef.current=stream;
+      setLoyaltyCameraOn(true);
+      if(loyaltyVideoRef.current){loyaltyVideoRef.current.srcObject=stream;await loyaltyVideoRef.current.play();}
+      const detector=new BarcodeDetectorCtor({formats:['qr_code']});
+      const scan=async()=>{
+        if(!loyaltyStreamRef.current||!loyaltyVideoRef.current)return;
+        try {
+          const found=await detector.detect(loyaltyVideoRef.current);
+          if(found?.length&&found[0].rawValue){
+            const value=String(found[0].rawValue).trim();
+            setLoyaltyCode(value);
+            stopLoyaltyScanner();
+            lookupLoyaltyCard(value);
+            return;
+          }
+        } catch {}
+        if(loyaltyStreamRef.current)window.setTimeout(scan,350);
+      };
+      window.setTimeout(scan,350);
+    } catch(err) {
+      setLoyaltyMessage(err instanceof Error?err.message:'Could not start the QR scanner.');
+      stopLoyaltyScanner();
+    }
+  }
+
+  function stopLoyaltyScanner() {
+    loyaltyStreamRef.current?.getTracks().forEach(track=>track.stop());
+    loyaltyStreamRef.current=null;
+    setLoyaltyCameraOn(false);
+  }
 
   async function loadLoyaltyInventory() {
     try {
@@ -1078,7 +1118,9 @@ export default function StaffDashboard() {
           <div className="staff-loyalty-lookup">
             <label>Customer QR / card code<input value={loyaltyCode} onChange={e=>setLoyaltyCode(e.target.value)} placeholder="Scan or enter loyalty card code"/></label>
             <button className="staff-secondary" onClick={()=>lookupLoyaltyCard()} disabled={loyaltyBusy||!loyaltyCode.trim()}>{loyaltyBusy?'Checking…':'Find card'}</button>
+            <button className="staff-secondary" onClick={loyaltyCameraOn?stopLoyaltyScanner:startLoyaltyScanner}>{loyaltyCameraOn?'Stop camera':'Scan QR with camera'}</button>
           </div>
+          {loyaltyCameraOn&&<div className="staff-loyalty-camera"><video ref={loyaltyVideoRef} playsInline muted/><small>Point the camera at the customer's loyalty QR code.</small></div>}
           {loyaltyCard&&<div className="staff-loyalty-customer">
             <b>{loyaltyCard.name}</b><span>{loyaltyCard.phone}</span>
             <div className="staff-loyalty-progress">{loyaltyCard.stamps} / 10 visit stamps · {loyaltyCard.scratchBalance} scratch card(s) available</div>
