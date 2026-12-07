@@ -256,6 +256,14 @@ export default function StaffDashboard() {
   const [generatedSms, setGeneratedSms] = useState<Record<string, GeneratedSms>>({});
   const [generatedReservationSms, setGeneratedReservationSms] =
     useState<Record<string, GeneratedSms>>({});
+  const [loyaltyCode, setLoyaltyCode] = useState('');
+  const [loyaltyCard, setLoyaltyCard] = useState<any>(null);
+  const [loyaltyInventory, setLoyaltyInventory] = useState<any[]>([]);
+  const [loyaltyOwner, setLoyaltyOwner] = useState(false);
+  const [loyaltyMessage, setLoyaltyMessage] = useState('');
+  const [loyaltyBusy, setLoyaltyBusy] = useState(false);
+  const [loyaltyPrize, setLoyaltyPrize] = useState('free_coffee');
+  const [loyaltyAddQty, setLoyaltyAddQty] = useState('10');
   const knownReservationIds = useRef<Set<string>>(new Set());
   const initialReservationsLoaded = useRef(true);
 
@@ -292,6 +300,49 @@ export default function StaffDashboard() {
     } finally {
       setPushBusy(false);
     }
+  }
+
+
+  async function loadLoyaltyInventory() {
+    try {
+      const result=await api.get('/api/staff/loyalty/inventory');
+      setLoyaltyInventory(result.data?.inventory||[]);
+      setLoyaltyOwner(!!result.data?.owner);
+    } catch { setLoyaltyMessage('Could not load loyalty prize inventory.'); }
+  }
+
+  async function lookupLoyaltyCard(value=loyaltyCode) {
+    const code=String(value||'').trim();
+    if(!code)return;
+    setLoyaltyBusy(true);setLoyaltyMessage('');setLoyaltyCard(null);
+    try {
+      const result=await api.get('/api/staff/loyalty/'+encodeURIComponent(code));
+      setLoyaltyCard(result.data?.card||null);
+      setLoyaltyOwner(!!result.data?.owner);
+      setLoyaltyCode(code);
+    } catch(err) {setLoyaltyMessage(err instanceof Error?err.message:'Loyalty card not found. Scan the customer's QR code and try again.');}
+    finally {setLoyaltyBusy(false);}
+  }
+
+  async function awardLoyaltyStamp() {
+    if(!loyaltyCard)return;
+    setLoyaltyBusy(true);setLoyaltyMessage('');
+    try {
+      const result=await api.post('/api/staff/loyalty/'+encodeURIComponent(loyaltyCard.id)+'/stamp',{});
+      setLoyaltyCard((current:any)=>({...current,stamps:result.data.stamps,scratchBalance:result.data.scratchBalance}));
+      setLoyaltyMessage(result.data.scratchUnlocked?'Stamp added! The customer unlocked a scratch card.':'One visit stamp has been added.');
+    } catch(err) {setLoyaltyMessage(err instanceof Error?err.message:'Could not award stamp.');}
+    finally {setLoyaltyBusy(false);}
+  }
+
+  async function addLoyaltyInventory() {
+    setLoyaltyBusy(true);setLoyaltyMessage('');
+    try {
+      await api.put('/api/staff/loyalty/inventory',{prizeKey:loyaltyPrize,addQuantity:Number(loyaltyAddQty)});
+      await loadLoyaltyInventory();
+      setLoyaltyMessage('Scratch-card inventory replenished.');
+    } catch(err) {setLoyaltyMessage(err instanceof Error?err.message:'Could not update prize inventory.');}
+    finally {setLoyaltyBusy(false);}
   }
 
   const load = useCallback(async () => {
@@ -336,6 +387,8 @@ export default function StaffDashboard() {
     setMsg(errors.join(' '));
     setLoading(false);
   }, [user]);
+
+  useEffect(() => { if (user) loadLoyaltyInventory(); }, [user]);
 
   useEffect(() => {
     let live = true;
@@ -1012,6 +1065,42 @@ export default function StaffDashboard() {
         <p className="staff-report-note">
           Select a status to see the count of coffee and cocktail bar reservations and bulk orders.
         </p>
+      </section>
+
+
+      <section className="staff-section staff-loyalty-section">
+        <div className="staff-section-head">
+          <div><p className="staff-eyebrow">PAWS & BREW REWARDS</p><h2>Digital loyalty cards</h2></div>
+          <span className="staff-muted">10 visits = 1 scratch card</span>
+        </div>
+        <div className="staff-loyalty-panel">
+          <p className="staff-muted">Scan the customer's QR code with a QR scanner, or enter the card code shown in the QR. Staff can look up cards; only the owner account can award visit stamps.</p>
+          <div className="staff-loyalty-lookup">
+            <label>Customer QR / card code<input value={loyaltyCode} onChange={e=>setLoyaltyCode(e.target.value)} placeholder="Scan or enter loyalty card code"/></label>
+            <button className="staff-secondary" onClick={()=>lookupLoyaltyCard()} disabled={loyaltyBusy||!loyaltyCode.trim()}>{loyaltyBusy?'Checking…':'Find card'}</button>
+          </div>
+          {loyaltyCard&&<div className="staff-loyalty-customer">
+            <b>{loyaltyCard.name}</b><span>{loyaltyCard.phone}</span>
+            <div className="staff-loyalty-progress">{loyaltyCard.stamps} / 10 visit stamps · {loyaltyCard.scratchBalance} scratch card(s) available</div>
+            {loyaltyOwner?<button className="staff-verify-payment" onClick={awardLoyaltyStamp} disabled={loyaltyBusy}>Approve visit & add one stamp</button>:<small>Stamp awarding is restricted to the loyalty program owner.</small>}
+          </div>}
+          {loyaltyMessage&&<p className="staff-loyalty-message" role="status">{loyaltyMessage}</p>}
+        </div>
+        <div className="staff-loyalty-panel">
+          <h3>Scratch-card prize inventory</h3>
+          <p className="staff-muted">Initial inventory: 50 prizes. Replenish stock here when quantities run low.</p>
+          <div className="staff-loyalty-inventory">
+            {loyaltyInventory.map(item=><div key={item.prizeKey}><span>{item.prizeName}</span><b>{item.remaining} left</b></div>)}
+          </div>
+          {loyaltyOwner&&<div className="staff-loyalty-lookup staff-loyalty-replenish">
+            <label>Prize<select value={loyaltyPrize} onChange={e=>setLoyaltyPrize(e.target.value)}>
+              <option value="free_coffee">Free coffee</option><option value="free_drink">Free drink of choice</option><option value="discount_10">10% off on next visit</option><option value="discount_20">20% off on next visit</option>
+            </select></label>
+            <label>Additional quantity<input type="number" min="1" max="500" value={loyaltyAddQty} onChange={e=>setLoyaltyAddQty(e.target.value)}/></label>
+            <button className="staff-verify-payment" onClick={addLoyaltyInventory} disabled={loyaltyBusy||Number(loyaltyAddQty)<1}>Add prize stock</button>
+          </div>}
+          {!loyaltyOwner&&<small>Only the owner can replenish prize inventory.</small>}
+        </div>
       </section>
 
       <section className="staff-section staff-export-report">
