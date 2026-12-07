@@ -135,7 +135,7 @@ function LoyaltyPortal() {
       <span className="eyebrow dark">PAWS & BREW REWARDS</span>
       {path==='/loyalty/register' ? <>
         <h1>Join our loyalty club</h1>
-        <p>Register once to receive your personal digital loyalty card. Earn one stamp for every visit, regardless of purchase amount.</p>
+        <p>Register once to receive your personal digital loyalty card. Earn one stamp for every order, regardless of order amount.</p>
         <form className="loyalty-form" onSubmit={register}>
           <label>Full name<input required minLength={2} maxLength={100} value={name} onChange={e=>setName(e.target.value)} placeholder="Your full name"/></label>
           <label>Mobile number<input required type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="09XX XXX XXXX"/></label>
@@ -150,11 +150,11 @@ function LoyaltyPortal() {
           <div className="loyalty-customer"><b>{card.name}</b><span>{card.phone}</span></div>
           <div className="loyalty-card-id"><small>YOUR LOYALTY CARD ID</small><strong>{card.id}</strong><small>Give this ID to Paws & Brew staff if they need to look up your card manually.</small></div>
           <div className="loyalty-progress">
-            <div className="loyalty-progress-head"><b>Visit stamps</b><strong>{card.stamps} / 10</strong></div>
+            <div className="loyalty-progress-head"><b>Order stamps</b><strong>{card.stamps} / 10</strong></div>
             <div className="loyalty-stamp-grid">{Array.from({length:10},(_,i)=><span key={i} className={i<card.stamps?'earned':''}>{i<card.stamps?'🐾':i+1}</span>)}</div>
-            <small>One stamp per visit. Every 10 visits unlocks one scratch card.</small>
+            <small>One stamp for every order. Every 10 orders unlocks one scratch card.</small>
           </div>
-          <div className="loyalty-qr"><img src={qrUrl} alt="Your loyalty QR code"/><b>Your personal QR code</b><small>Show this code to Paws & Brew staff when you visit.</small></div>
+          <div className="loyalty-qr"><img src={qrUrl} alt="Your loyalty QR code"/><b>Your personal QR code</b><small>Present this QR code with every online order so our team can identify your loyalty card and add your order stamp.</small></div>
           <div className="loyalty-scratch">
             <span className="eyebrow dark">SCRATCH & WIN</span>
             <h2>{card.scratchBalance} scratch card{card.scratchBalance===1?'':'s'} available</h2>
@@ -162,7 +162,7 @@ function LoyaltyPortal() {
             {revealed&&<div className="loyalty-prize-reveal"><small>YOU WON!</small><strong>{revealed}</strong><span>Show this reward to Paws & Brew staff to redeem it.</span></div>}
             {error&&<p className="loyalty-error">{error}</p>}
           </div>
-          <div className="loyalty-history"><b>Your rewards</b>{rewards.length?rewards.map((r:any)=><div key={r.id}><span>{r.prize_name}</span><small>{new Date(r.created_at).toLocaleDateString('en-PH')}</small></div>):<p>No rewards yet. Keep visiting!</p>}</div>
+          <div className="loyalty-history"><b>Your rewards</b>{rewards.length?rewards.map((r:any)=><div key={r.id}><span>{r.prize_name}</span><small>{r.redeemed_at?'Redeemed':'Not yet redeemed'} · {new Date(r.created_at).toLocaleDateString('en-PH')}</small></div>):<p>No rewards yet. Keep ordering!</p>}</div>
           <button className="loyalty-copy" onClick={copyLink}>{copied?'Card link copied':'Copy my private card link'}</button>
         </>}
       </>}
@@ -266,7 +266,7 @@ function App() {
           />
           <span>
             <strong>Paws & Brew</strong>
-            <small>CAMELLA MILAN · SAN PEDRO, LAGUNA</small>
+            <small>COFFEE · FOOD · COCKTAILS</small>
           </span>
         </a>
         <nav>
@@ -283,7 +283,7 @@ function App() {
           <div className="hero-shade" />
           <div className="hero-content">
             <div className="eyebrow">
-              <PawPrint size={16} /> CAMELLA MILAN · SAN PEDRO, LAGUNA
+              <PawPrint size={16} /> ONLINE ORDERS & DELIVERY
             </div>
             <h1>
               Good coffee.
@@ -303,7 +303,7 @@ function App() {
               </a>
             </div>
             <div className="hero-note">
-              <span className="open-dot" /> Open daily · 11:00 AM – 11:00 PM
+              <span className="open-dot" /> Made fresh for your orders
             </div>
           </div>
         </section>
@@ -447,7 +447,8 @@ function App() {
           Message us
         </a>
         <a href="/loyalty/register">Join our loyalty club</a>
-        <small>© {new Date().getFullYear()} Paws & Brew · San Pedro, Laguna</small>
+        <small>Camella Milan, Cuyab, San Pedro, Laguna · Open daily, 11:00 AM – 11:00 PM</small>
+        <small>© {new Date().getFullYear()} Paws & Brew</small>
       </footer>
 
       {orderOpen && (
