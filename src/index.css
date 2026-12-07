@@ -459,3 +459,7 @@ footer small { color: #c9b9a4; margin-top: 12px; }
  .staff-loyalty-lookup,.staff-loyalty-replenish { grid-template-columns: minmax(0,1fr); }
  .staff-loyalty-lookup button { width: 100%; }
 }
+
+.loyalty-card-id { display: grid; gap: 5px; margin: 12px 0; padding: 13px 15px; border: 1px dashed #cdbd98; border-radius: 12px; background: #fffaf0; }
+.loyalty-card-id strong { color: #49321f; font-size: 16px; overflow-wrap: anywhere; }
+.loyalty-card-id small { margin: 0; }
