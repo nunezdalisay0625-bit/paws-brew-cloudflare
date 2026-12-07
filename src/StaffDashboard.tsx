@@ -390,7 +390,7 @@ export default function StaffDashboard() {
     try {
       const result=await api.post('/api/staff/loyalty/'+encodeURIComponent(loyaltyCard.id)+'/stamp',{});
       setLoyaltyCard((current:any)=>({...current,stamps:result.data.stamps,scratchBalance:result.data.scratchBalance}));
-      setLoyaltyMessage(result.data.scratchUnlocked?'Stamp added! The customer unlocked a scratch card.':'One visit stamp has been added.');
+      setLoyaltyMessage(result.data.scratchUnlocked?'Stamp added! The customer unlocked a scratch card.':'One order stamp has been added.');
     } catch(err) {setLoyaltyMessage(err instanceof Error?err.message:'Could not award stamp.');}
     finally {setLoyaltyBusy(false);}
   }
@@ -1136,7 +1136,7 @@ export default function StaffDashboard() {
         <div className="staff-loyalty-panel">
           <p className="staff-muted">Scan the customer's QR code with a QR scanner, or enter the card code shown in the QR. Staff can look up cards; only the owner account can award order stamps.</p>
           <div className="staff-loyalty-lookup">
-            <label>Customer QR / card code<input value={loyaltyCode} onChange={e=>setLoyaltyCode(e.target.value)} placeholder="Scan or enter loyalty card code"/></label>
+            <label>Customer QR / Loyalty Card ID<input value={loyaltyCode} onChange={e=>setLoyaltyCode(e.target.value)} placeholder="Scan QR code or enter customer card ID"/></label>
             <button className="staff-secondary" onClick={()=>lookupLoyaltyCard()} disabled={loyaltyBusy||!loyaltyCode.trim()}>{loyaltyBusy?'Checking…':'Find card'}</button>
             <button className="staff-secondary" onClick={loyaltyCameraOn?stopLoyaltyScanner:startLoyaltyScanner}>{loyaltyCameraOn?'Stop camera':'Scan QR with camera'}</button>
           </div>
@@ -1145,7 +1145,7 @@ export default function StaffDashboard() {
             <b>{loyaltyCard.name}</b><span>{loyaltyCard.phone}</span>
             <div className="staff-loyalty-progress">{loyaltyCard.stamps} / 10 order stamps · {loyaltyCard.scratchBalance} scratch card(s) available</div>
             {loyaltyOwner?<button className="staff-verify-payment" onClick={awardLoyaltyStamp} disabled={loyaltyBusy}>Approve order & add one stamp</button>:<small>Stamp awarding is restricted to the loyalty program owner.</small>}
-            <div className="staff-loyalty-rewards"><b>Scratch-card rewards</b>{loyaltyRewards.length?loyaltyRewards.map(item=><div key={item.id}><span>{item.prizeName}</span>{item.redeemedAt?<small>Redeemed</small>:<button className="staff-secondary" disabled={loyaltyBusy} onClick={()=>redeemLoyaltyReward(item.id)}>Mark redeemed</button>}</div>):<small>No scratch-card rewards yet.</small>}</div>
+            <div className="staff-loyalty-rewards"><b>Scratch-card rewards</b>{loyaltyRewards.length?loyaltyRewards.map(item=><div key={item.id}><span>{item.prizeName}</span>{item.redeemedAt?<small>Redeemed</small>:loyaltyOwner?<button className="staff-secondary" disabled={loyaltyBusy} onClick={()=>redeemLoyaltyReward(item.id)}>Mark redeemed</button>:<small>Not yet redeemed · owner approval required</small>}</div>):<small>No scratch-card rewards yet.</small>}</div>
           </div>}
           {loyaltyMessage&&<p className="staff-loyalty-message" role="status">{loyaltyMessage}</p>}
         </div>
@@ -1157,7 +1157,7 @@ export default function StaffDashboard() {
           </div>
           {loyaltyOwner&&<div className="staff-loyalty-lookup staff-loyalty-replenish">
             <label>Prize<select value={loyaltyPrize} onChange={e=>setLoyaltyPrize(e.target.value)}>
-              <option value="free_coffee">Free coffee</option><option value="free_drink">Free drink of choice</option><option value="discount_10">10% off on next visit</option><option value="discount_20">20% off on next visit</option>
+              <option value="free_coffee">Free coffee</option><option value="free_drink">Free drink of choice</option><option value="discount_10">10% off on next order</option><option value="discount_20">20% off on next order</option>
             </select></label>
             <label>Additional quantity<input type="number" min="1" max="500" value={loyaltyAddQty} onChange={e=>setLoyaltyAddQty(e.target.value)}/></label>
             <button className="staff-verify-payment" onClick={addLoyaltyInventory} disabled={loyaltyBusy||Number(loyaltyAddQty)<1}>Add prize stock</button>
