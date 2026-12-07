@@ -457,7 +457,7 @@ export default function StaffDashboard() {
 
   async function saveDeliveryFee(order: Order) {
     const fee = Number(deliveryFeeDrafts[order.id] ?? order.deliveryFee ?? 0);
-    const zone = deliveryZoneDrafts[order.id] ?? order.deliveryZone ?? 'within_2km';
+    const zone = deliveryZoneDrafts[order.id] ?? order.deliveryZone ?? 'within_1km';
     setPaymentBusy(order.id); setMsg('');
     try { await api.put('/api/staff/orders/' + encodeURIComponent(order.id) + '/delivery-fee', { deliveryFee: fee, deliveryZone: zone }); setMsg('Delivery zone, fee, and final total saved. Copy the customer reply below and send it in your chat.'); await load(); }
     catch (error) { setMsg(error instanceof Error ? error.message : 'Could not save the delivery fee.'); }
@@ -764,18 +764,19 @@ export default function StaffDashboard() {
                 {order.method === 'Delivery' && order.paymentStatus !== 'verified' && (
                   <section className="staff-payment-panel">
                     <b>Confirm delivery fee</b>
-                    <p className="staff-muted">Choose the zone based on the customer's address. The first three zones set the fee automatically; for beyond 6 km, enter the third-party delivery quote.</p>
+                    <p className="staff-muted">Choose the zone based on the customer's address. Choose the distance from Camella Milan. The first three zones set the fee automatically; beyond 4 km, enter the third-party rider's quoted fee.</p>
                     <label>Delivery zone
                       <select value={deliveryZoneDrafts[order.id] ?? order.deliveryZone ?? 'within_2km'} onChange={event => {
                         const zone = event.target.value;
                         setDeliveryZoneDrafts(current => ({ ...current, [order.id]: zone }));
-                        const fixedFee: Record<string, number> = { within_2km: 0, from_2_1_to_4km: 75, from_4_1_to_6km: 150 };
+                        const fixedFee: Record<string, number> = { within_1km: 0, from_1_2_to_2km: 75, from_2_1_to_4km: 150 };
                         if (zone in fixedFee) setDeliveryFeeDrafts(current => ({ ...current, [order.id]: String(fixedFee[zone]) }));
                       }}>
-                        <option value="within_2km">Camella Milan to 2 km · Free delivery (₱0)</option>
-                        <option value="from_2_1_to_4km">2.1 km to 4 km · ₱75</option>
-                        <option value="from_4_1_to_6km">4.1 km to 6 km · ₱150</option>
-                        <option value="beyond_6km">Beyond 6 km · Third-party delivery (enter quoted fee)</option>
+                        <option value="within_1km">Up to 1 km · Free delivery (₱0)</option>
+                        <option value="from_1_2_to_2km">1.2 km to 2 km · ₱75</option>
+                        <option value="from_2_1_to_4km">2.1 km to 4 km · ₱150</option>
+                        
+                        <option value="beyond_4km">Beyond 4 km · Third-party rider (enter quoted fee)</option>
                       </select>
                     </label>
                     <label>Delivery fee (₱)
