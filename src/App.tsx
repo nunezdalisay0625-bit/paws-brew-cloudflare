@@ -83,7 +83,7 @@ const menu: Array<{ category: string; note?: string; items: [string, number][] }
 
 
 function LoyaltyPortal() {
-  const path=window.location.pathname.replace(/\\/+$/, '') || '/';
+  const path='/' + window.location.pathname.split('/').filter(Boolean).join('/');
   const params=new URLSearchParams(window.location.search);
   const [name,setName]=useState('');
   const [phone,setPhone]=useState('');
