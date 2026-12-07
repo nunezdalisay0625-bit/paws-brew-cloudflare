@@ -152,6 +152,46 @@ export default {
    const user=await staffUser(request,env);
    return user?json({user}):fail('Staff access required. Please sign in.',401);
   }
+   
+   if(path==='/api/loyalty/register'&&method==='POST'){
+    if(!env.DB)return fail('Loyalty registration is temporarily unavailable.',503);
+    await ensureLoyaltyTables(env.DB);
+    const input=await body(request)||{},name=String(input.name||'').trim(),phone=normPhone(input.phone),email=String(input.email||'').trim().toLowerCase();
+    if(name.length<2||name.length>100||!validPhone(phone)||email.length>160||(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)))return fail('Enter your full name, a valid Philippine mobile number, and a valid email if provided.');
+    const duplicate=await env.DB.prepare('SELECT id FROM paws_brew_loyalty_cards WHERE phone=?').bind(phone).first();
+    if(duplicate)return fail('A loyalty card is already registered with this mobile number. Please use your existing card link or contact Paws & Brew.',409);
+    const id=uuid(),token=makeToken(),created=stamp();
+    await env.DB.prepare('INSERT INTO paws_brew_loyalty_cards (id,token_hash,name,phone,email,stamps,scratch_balance,created_at,updated_at) VALUES (?,?,?,?,?,0,0,?,?)').bind(id,await tokenHash(token),name,phone,email,created,created).run();
+    return json({ok:true,card:{id,name,phone,email,stamps:0,scratchBalance:0},token},201);
+   }
+   if(path==='/api/loyalty/card'&&method==='GET'){
+    if(!env.DB)return fail('Loyalty cards are temporarily unavailable.',503);
+    await ensureLoyaltyTables(env.DB);
+    const card=await getLoyaltyCard(env.DB,url.searchParams.get('token')||'');
+    if(!card)return fail('This loyalty card link is invalid. Please use the private link sent after registration.',404);
+    const {results:rewards=[]}=await env.DB.prepare('SELECT id,prize_name,created_at FROM paws_brew_loyalty_rewards WHERE card_id=? ORDER BY created_at DESC').bind(card.id).all();
+    return json({ok:true,card:{...card,scratchBalance:Number(card.scratch_balance||0)},rewards});
+   }
+   if(path==='/api/loyalty/scratch'&&method==='POST'){
+    if(!env.DB)return fail('Scratch cards are temporarily unavailable.',503);
+    await ensureLoyaltyTables(env.DB);
+    const input=await body(request)||{},card=await getLoyaltyCard(env.DB,String(input.token||''));
+    if(!card)return fail('Your loyalty card could not be verified.',404);
+    if(Number(card.scratch_balance||0)<1)return fail('You do not have an unlocked scratch card yet.',409);
+    const {results:available=[]}=await env.DB.prepare('SELECT prize_key,prize_name,remaining FROM paws_brew_loyalty_inventory WHERE remaining>0').all();
+    const total=available.reduce((sum,row)=>sum+Number(row.remaining||0),0);
+    if(total<1)return fail('All scratch-card prizes have been claimed. Please check back when new prizes are added.',409);
+    let pick=Math.floor(Math.random()*total),chosen=available[0];
+    for(const row of available){pick-=Number(row.remaining||0);if(pick<0){chosen=row;break;}}
+    const updated=await env.DB.prepare('UPDATE paws_brew_loyalty_inventory SET remaining=remaining-1,updated_at=? WHERE prize_key=? AND remaining>0').bind(stamp(),chosen.prize_key).run();
+    if(!updated.meta.changes)return fail('That prize was just claimed. Please try again.',409);
+    const rewardId=uuid(),created=stamp();
+    await env.DB.prepare('INSERT INTO paws_brew_loyalty_rewards (id,card_id,prize_key,prize_name,created_at) VALUES (?,?,?,?,?)').bind(rewardId,card.id,chosen.prize_key,chosen.prize_name,created).run();
+    await env.DB.prepare('UPDATE paws_brew_loyalty_cards SET scratch_balance=scratch_balance-1,updated_at=? WHERE id=? AND scratch_balance>0').bind(created,card.id).run();
+    const fresh=await env.DB.prepare('SELECT stamps,scratch_balance FROM paws_brew_loyalty_cards WHERE id=?').bind(card.id).first();
+    return json({ok:true,reward:{id:rewardId,prizeName:chosen.prize_name,createdAt:created},card:{stamps:fresh.stamps,scratchBalance:fresh.scratch_balance}});
+   }
+
    if(path==='/api/orders'&&method==='POST'){
    if(!env.DB)return fail('Online ordering is temporarily unavailable because the Pages D1 database binding DB is not configured.',503);
    const input=await body(request);if(!input)return fail('Invalid order request.');
@@ -181,7 +221,41 @@ export default {
    if(!env.DB)return fail('Staff dashboard is unavailable because the Pages D1 database binding DB is not configured.',503);
    const user=await staffUser(request,env);
    if(!user)return fail('Staff access required. Please sign in.',401);
-   if(path==='/api/staff/push/config'&&method==='GET'){
+   
+    if(path==='/api/staff/loyalty/inventory'&&method==='GET'){
+     await ensureLoyaltyTables(env.DB);
+     const {results=[]}=await env.DB.prepare('SELECT prize_key AS prizeKey,prize_name AS prizeName,remaining,updated_at AS updatedAt FROM paws_brew_loyalty_inventory ORDER BY prize_key').all();
+     return json({inventory:results,owner:user.email===OWNER_EMAIL});
+    }
+    if(path==='/api/staff/loyalty/inventory'&&method==='PUT'){
+     if(user.email!==OWNER_EMAIL)return fail('Only the loyalty program owner can change scratch-card inventory.',403);
+     await ensureLoyaltyTables(env.DB);
+     const input=await body(request)||{},key=String(input.prizeKey||''),add=Number(input.addQuantity);
+     if(!loyaltyPrizes.some(item=>item.key===key)||!Number.isInteger(add)||add<1||add>500)return fail('Choose a prize and enter an additional quantity from 1 to 500.');
+     await env.DB.prepare('UPDATE paws_brew_loyalty_inventory SET remaining=remaining+?,updated_at=? WHERE prize_key=?').bind(add,stamp(),key).run();
+     const row=await env.DB.prepare('SELECT prize_key AS prizeKey,prize_name AS prizeName,remaining FROM paws_brew_loyalty_inventory WHERE prize_key=?').bind(key).first();
+     return json({ok:true,inventory:row});
+    }
+    const loyaltyLookup=path.match(/^\\/api\\/staff\\/loyalty\\/([^/]+)$/);
+    if(loyaltyLookup&&method==='GET'){
+     await ensureLoyaltyTables(env.DB);
+     const card=await env.DB.prepare('SELECT id,name,phone,email,stamps,scratch_balance AS scratchBalance,created_at AS createdAt FROM paws_brew_loyalty_cards WHERE id=?').bind(loyaltyLookup[1]).first();
+     if(!card)return fail('Loyalty card not found.',404);
+     return json({card,owner:user.email===OWNER_EMAIL});
+    }
+    const loyaltyStamp=path.match(/^\\/api\\/staff\\/loyalty\\/([^/]+)\\/stamp$/);
+    if(loyaltyStamp&&method==='POST'){
+     if(user.email!==OWNER_EMAIL)return fail('Only the loyalty program owner can award loyalty stamps.',403);
+     await ensureLoyaltyTables(env.DB);
+     const card=await env.DB.prepare('SELECT id,stamps,scratch_balance FROM paws_brew_loyalty_cards WHERE id=?').bind(loyaltyStamp[1]).first();
+     if(!card)return fail('Loyalty card not found.',404);
+     const next=Number(card.stamps||0)+1,unlocked=next>=10?1:0,stamps=next>=10?0:next,created=stamp();
+     await env.DB.prepare('UPDATE paws_brew_loyalty_cards SET stamps=?,scratch_balance=scratch_balance+?,updated_at=? WHERE id=?').bind(stamps,unlocked,created,card.id).run();
+     await env.DB.prepare('INSERT INTO paws_brew_loyalty_stamp_log (id,card_id,awarded_by,created_at) VALUES (?,?,?,?)').bind(uuid(),card.id,user.email,created).run();
+     return json({ok:true,cardId:card.id,stamps,scratchBalance:Number(card.scratch_balance||0)+unlocked,scratchUnlocked:!!unlocked});
+    }
+
+    if(path==='/api/staff/push/config'&&method==='GET'){
     return json({publicKey:env.VAPID_PUBLIC_KEY||''});
    }
    if(path==='/api/staff/push/subscribe'&&method==='POST'){
