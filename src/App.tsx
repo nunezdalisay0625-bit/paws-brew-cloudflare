@@ -148,6 +148,7 @@ function LoyaltyPortal() {
         <h1>Your digital loyalty card</h1>
         {busy&&!card?<p>Loading your card…</p>:error&&!card?<p className="loyalty-error">{error}</p>:card&&<>
           <div className="loyalty-customer"><b>{card.name}</b><span>{card.phone}</span></div>
+          <div className="loyalty-card-id"><small>YOUR LOYALTY CARD ID</small><strong>{card.id}</strong><small>Give this ID to Paws & Brew staff if they need to look up your card manually.</small></div>
           <div className="loyalty-progress">
             <div className="loyalty-progress-head"><b>Visit stamps</b><strong>{card.stamps} / 10</strong></div>
             <div className="loyalty-stamp-grid">{Array.from({length:10},(_,i)=><span key={i} className={i<card.stamps?'earned':''}>{i<card.stamps?'🐾':i+1}</span>)}</div>
