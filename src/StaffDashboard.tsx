@@ -343,6 +343,13 @@ export default function StaffDashboard() {
     setLoyaltyCameraOn(false);
   }
 
+  useEffect(() => {
+    if (loyaltyCameraOn && loyaltyVideoRef.current && loyaltyStreamRef.current) {
+      loyaltyVideoRef.current.srcObject = loyaltyStreamRef.current;
+      loyaltyVideoRef.current.play().catch(() => setLoyaltyMessage('Please allow camera access to scan loyalty QR codes.'));
+    }
+  }, [loyaltyCameraOn]);
+
   async function loadLoyaltyInventory() {
     try {
       const result=await api.get('/api/staff/loyalty/inventory');
