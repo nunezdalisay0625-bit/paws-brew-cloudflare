@@ -258,6 +258,7 @@ export default function StaffDashboard() {
     useState<Record<string, GeneratedSms>>({});
   const [loyaltyCode, setLoyaltyCode] = useState('');
   const [loyaltyCard, setLoyaltyCard] = useState<any>(null);
+  const [loyaltyRewards, setLoyaltyRewards] = useState<any[]>([]);
   const [loyaltyInventory, setLoyaltyInventory] = useState<any[]>([]);
   const [loyaltyOwner, setLoyaltyOwner] = useState(false);
   const [loyaltyMessage, setLoyaltyMessage] = useState('');
@@ -365,9 +366,21 @@ export default function StaffDashboard() {
     try {
       const result=await api.get('/api/staff/loyalty/'+encodeURIComponent(code));
       setLoyaltyCard(result.data?.card||null);
+      setLoyaltyRewards(result.data?.rewards||[]);
       setLoyaltyOwner(!!result.data?.owner);
       setLoyaltyCode(code);
     } catch(err) {setLoyaltyMessage(err instanceof Error?err.message:'Loyalty card not found. Scan the customer's QR code and try again.');}
+    finally {setLoyaltyBusy(false);}
+  }
+
+
+  async function redeemLoyaltyReward(rewardId:string) {
+    setLoyaltyBusy(true);setLoyaltyMessage('');
+    try {
+      await api.put('/api/staff/loyalty/rewards/'+encodeURIComponent(rewardId)+'/redeem',{});
+      setLoyaltyRewards(current=>current.map(item=>item.id===rewardId?{...item,redeemedAt:new Date().toISOString()}:item));
+      setLoyaltyMessage('Reward marked as redeemed.');
+    } catch(err) {setLoyaltyMessage(err instanceof Error?err.message:'Could not redeem this reward.');}
     finally {setLoyaltyBusy(false);}
   }
 
@@ -1132,6 +1145,7 @@ export default function StaffDashboard() {
             <b>{loyaltyCard.name}</b><span>{loyaltyCard.phone}</span>
             <div className="staff-loyalty-progress">{loyaltyCard.stamps} / 10 visit stamps · {loyaltyCard.scratchBalance} scratch card(s) available</div>
             {loyaltyOwner?<button className="staff-verify-payment" onClick={awardLoyaltyStamp} disabled={loyaltyBusy}>Approve visit & add one stamp</button>:<small>Stamp awarding is restricted to the loyalty program owner.</small>}
+            <div className="staff-loyalty-rewards"><b>Scratch-card rewards</b>{loyaltyRewards.length?loyaltyRewards.map(item=><div key={item.id}><span>{item.prizeName}</span>{item.redeemedAt?<small>Redeemed</small>:<button className="staff-secondary" disabled={loyaltyBusy} onClick={()=>redeemLoyaltyReward(item.id)}>Mark redeemed</button>}</div>):<small>No scratch-card rewards yet.</small>}</div>
           </div>}
           {loyaltyMessage&&<p className="staff-loyalty-message" role="status">{loyaltyMessage}</p>}
         </div>
