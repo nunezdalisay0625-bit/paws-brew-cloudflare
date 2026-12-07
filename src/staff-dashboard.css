@@ -265,3 +265,124 @@
     flex: 1 1 auto;
   }
 }
+
+
+/* Manual service-request form: responsive, readable staff layout */
+.staff-service-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+  padding: 22px;
+  border: 1px solid #e6ddca;
+  border-radius: 18px;
+  background: #fffdf7;
+  box-sizing: border-box;
+}
+.staff-service-form > .staff-form-intro,
+.staff-service-form > .staff-form-field-wide,
+.staff-service-form > .staff-form-submit {
+  grid-column: 1 / -1;
+}
+.staff-form-intro b {
+  display: block;
+  color: #352b20;
+  font-size: 17px;
+}
+.staff-form-intro p {
+  margin: 7px 0 2px;
+  color: #766f63;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.staff-service-form label {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+  color: #4a3828;
+  font-size: 13px;
+  font-weight: 750;
+}
+.staff-service-form input,
+.staff-service-form select,
+.staff-service-form textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d9ceb8;
+  border-radius: 11px;
+  padding: 12px 13px;
+  background: #fff;
+  color: #352b20;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.staff-service-form textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+.staff-service-form input:focus,
+.staff-service-form select:focus,
+.staff-service-form textarea:focus,
+.staff-service-filters select:focus {
+  outline: 2px solid #0c817b;
+  outline-offset: 1px;
+}
+.staff-form-submit {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 2px;
+}
+.staff-form-submit .staff-verify-payment {
+  min-height: 46px;
+  margin: 0;
+  padding: 12px 18px;
+  font-size: 13px;
+}
+.staff-service-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 22px 0 16px;
+}
+.staff-service-filters label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: #6d675d;
+  font-size: 13px;
+  font-weight: 750;
+}
+.staff-service-filters select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid #d8dedb;
+  border-radius: 11px;
+  background: #fff;
+  color: #173f3b;
+  font: inherit;
+  font-size: 14px;
+}
+@media (max-width: 560px) {
+  .staff-service-form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 17px;
+  }
+  .staff-service-form > .staff-form-intro,
+  .staff-service-form > .staff-form-field-wide,
+  .staff-service-form > .staff-form-submit {
+    grid-column: 1;
+  }
+  .staff-service-filters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
