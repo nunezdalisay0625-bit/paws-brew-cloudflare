@@ -157,7 +157,7 @@ export default {
     if(!env.DB)return fail('Loyalty registration is temporarily unavailable.',503);
     await ensureLoyaltyTables(env.DB);
     const input=await body(request)||{},name=String(input.name||'').trim(),phone=normPhone(input.phone),email=String(input.email||'').trim().toLowerCase();
-    if(name.length<2||name.length>100||!validPhone(phone)||email.length>160||(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)))return fail('Enter your full name, a valid Philippine mobile number, and a valid email if provided.');
+    if(name.length<2||name.length>100||!validPhone(phone)||email.length>160||(email&&(!email.includes('@')||!String(email.split('@')[1]||'').includes('.'))))return fail('Enter your full name, a valid Philippine mobile number, and a valid email if provided.');
     const duplicate=await env.DB.prepare('SELECT id FROM paws_brew_loyalty_cards WHERE phone=?').bind(phone).first();
     if(duplicate)return fail('A loyalty card is already registered with this mobile number. Please use your existing card link or contact Paws & Brew.',409);
     const id=uuid(),token=makeToken(),created=stamp();
