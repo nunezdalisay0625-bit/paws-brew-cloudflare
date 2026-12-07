@@ -86,6 +86,31 @@ function scheduleStaffNotification(ctx,env,notification){
 } 
 async function body(request){try{return await request.json()}catch{return null}}
 
+const loyaltyPrizes=[
+ {key:'free_coffee',name:'Free coffee',initial:15},
+ {key:'free_drink',name:'Free drink of choice',initial:15},
+ {key:'discount_10',name:'10% off on next visit',initial:10},
+ {key:'discount_20',name:'20% off on next visit',initial:10}
+];
+const OWNER_EMAIL='nunezdalisay0625@gmail.com';
+async function ensureLoyaltyTables(db){
+ await db.prepare("CREATE TABLE IF NOT EXISTS paws_brew_loyalty_cards (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT, stamps INTEGER NOT NULL DEFAULT 0, scratch_balance INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS paws_brew_loyalty_stamp_log (id TEXT PRIMARY KEY, card_id TEXT NOT NULL, awarded_by TEXT NOT NULL, created_at TEXT NOT NULL)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS paws_brew_loyalty_inventory (prize_key TEXT PRIMARY KEY, prize_name TEXT NOT NULL, remaining INTEGER NOT NULL, updated_at TEXT NOT NULL)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS paws_brew_loyalty_rewards (id TEXT PRIMARY KEY, card_id TEXT NOT NULL, prize_key TEXT NOT NULL, prize_name TEXT NOT NULL, created_at TEXT NOT NULL)").run();
+ for(const prize of loyaltyPrizes){
+  await db.prepare('INSERT OR IGNORE INTO paws_brew_loyalty_inventory (prize_key,prize_name,remaining,updated_at) VALUES (?,?,?,?)').bind(prize.key,prize.name,prize.initial,stamp()).run();
+ }
+}
+async function tokenHash(value){return sha256Hex(value);}
+function makeToken(){return Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');}
+async function getLoyaltyCard(db,token){
+ if(!token||token.length>200)return null;
+ const hash=await tokenHash(token);
+ return db.prepare('SELECT id,name,phone,email,stamps,scratch_balance,created_at FROM paws_brew_loyalty_cards WHERE token_hash=?').bind(hash).first();
+}
+
+
 export default {
  async fetch(request,env,ctx){
   const url=new URL(request.url),path=url.pathname,method=request.method;
