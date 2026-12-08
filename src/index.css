@@ -463,3 +463,10 @@ footer small { color: #c9b9a4; margin-top: 12px; }
 .loyalty-card-id { display: grid; gap: 5px; margin: 12px 0; padding: 13px 15px; border: 1px dashed #cdbd98; border-radius: 12px; background: #fffaf0; }
 .loyalty-card-id strong { color: #49321f; font-size: 16px; overflow-wrap: anywhere; }
 .loyalty-card-id small { margin: 0; }
+
+.loyalty-thanks-modal { display: grid; gap: 13px; width: min(100%, 520px); text-align: center; }
+.loyalty-thanks-modal h2 { margin: 4px 0; font-size: clamp(27px, 6vw, 36px); }
+.loyalty-thanks-modal h3 { margin: 4px 0 0; color: #087f78; font-family: Georgia,serif; font-size: 22px; }
+.loyalty-thanks-modal p { margin: 0; color: #665542; line-height: 1.65; }
+.loyalty-thanks-modal .primary-btn { justify-content: center; text-decoration: none; }
+.loyalty-thanks-modal > small { color: #806f5d; }
