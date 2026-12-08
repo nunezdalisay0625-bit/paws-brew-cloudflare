@@ -172,7 +172,8 @@ export default {
     const card=await getLoyaltyCard(env.DB,url.searchParams.get('token')||'');
     if(!card)return fail('This loyalty card link is invalid. Please use the private link sent after registration.',404);
     const {results:rewards=[]}=await env.DB.prepare('SELECT id,prize_name,created_at,redeemed_at FROM paws_brew_loyalty_rewards WHERE card_id=? ORDER BY created_at DESC').bind(card.id).all();
-    return json({ok:true,card:{...card,scratchBalance:Number(card.scratch_balance||0)},rewards});
+    const stampCount=await env.DB.prepare('SELECT COUNT(*) AS total FROM paws_brew_loyalty_stamp_log WHERE card_id=?').bind(card.id).first();
+    return json({ok:true,card:{...card,scratchBalance:Number(card.scratch_balance||0),totalStamps:Number(stampCount?.total||0)},rewards});
    }
    if(path==='/api/loyalty/scratch'&&method==='POST'){
     if(!env.DB)return fail('Scratch cards are temporarily unavailable.',503);
