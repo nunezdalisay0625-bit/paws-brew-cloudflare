@@ -164,6 +164,7 @@ function LoyaltyPortal() {
             {error&&<p className="loyalty-error">{error}</p>}
           </div>
           <div className="loyalty-history"><b>Your rewards</b>{rewards.length?rewards.map((r:any)=><div key={r.id}><span>{r.prize_name}</span><small>{r.redeemed_at?'Redeemed':'Not yet redeemed'} · {new Date(r.created_at).toLocaleDateString('en-PH')}</small></div>):<p>No rewards yet. Keep ordering!</p>}</div>
+          <div className="loyalty-history loyalty-review-invite"><b>Enjoying your Paws & Brew experience? 💛</b><p>We’d love to hear from you! Leave us a review on Facebook and help more Ka-Paws discover us. 🐾☕</p><a className="primary-btn" href={FACEBOOK_REVIEW} target="_blank" rel="noreferrer">Leave us a Facebook Review</a></div>
           <button className="loyalty-copy" onClick={copyLink}>{copied?'Card link copied':'Copy my private card link'}</button>
         </>}
       </>}
