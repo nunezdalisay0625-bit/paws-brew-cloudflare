@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 
 const FACEBOOK = 'https://www.facebook.com/share/19q1P79xy7/';
-const FACEBOOK_REVIEW = 'https://www.facebook.com/share/1AUFY8ksVE/';
+const FACEBOOK_REVIEW = 'https://www.facebook.com/pawsandbrewpolangui';
 
 const menu: Array<{ category: string; note?: string; items: [string, number][] }> = [
   {
