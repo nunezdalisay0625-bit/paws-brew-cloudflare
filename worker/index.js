@@ -249,6 +249,18 @@ export default {
      if(!result.meta.changes)return fail('Reward not found or already redeemed.',409);
      return json({ok:true,rewardId:loyaltyRewardParts[0],redeemed:true});
     }
+    if(path==='/api/staff/loyalty/recover'&&method==='POST'){
+     if(user.email!==OWNER_EMAIL)return fail('Only the loyalty program owner can search for customers and recover card links.',403);
+     await ensureLoyaltyTables(env.DB);
+     const input=await body(request)||{},phone=normPhone(input.phone);
+     if(!validPhone(phone))return fail('Enter the customer mobile number used during registration.');
+     const card=await env.DB.prepare('SELECT id,name,phone,email,stamps,scratch_balance AS scratchBalance,created_at AS createdAt FROM paws_brew_loyalty_cards WHERE phone=?').bind(phone).first();
+     if(!card)return fail('No loyalty card was found for that mobile number.',404);
+     const token=makeToken(),updatedAt=stamp();
+     await env.DB.prepare('UPDATE paws_brew_loyalty_cards SET token_hash=?,updated_at=? WHERE id=?').bind(await tokenHash(token),updatedAt,card.id).run();
+     const {results:rewards=[]}=await env.DB.prepare('SELECT id,prize_name AS prizeName,created_at AS createdAt,redeemed_at AS redeemedAt FROM paws_brew_loyalty_rewards WHERE card_id=? ORDER BY created_at DESC').bind(card.id).all();
+     return json({ok:true,card,rewards,token,owner:true});
+    }
     const loyaltyParts=path.startsWith('/api/staff/loyalty/')?path.slice('/api/staff/loyalty/'.length).split('/'):[];
     if(loyaltyParts.length===1&&method==='GET'){
      await ensureLoyaltyTables(env.DB);
