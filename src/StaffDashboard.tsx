@@ -257,6 +257,8 @@ export default function StaffDashboard() {
   const [generatedReservationSms, setGeneratedReservationSms] =
     useState<Record<string, GeneratedSms>>({});
   const [loyaltyCode, setLoyaltyCode] = useState('');
+  const [loyaltyRecoveryPhone, setLoyaltyRecoveryPhone] = useState('');
+  const [loyaltyRecoveryUrl, setLoyaltyRecoveryUrl] = useState('');
   const [loyaltyCard, setLoyaltyCard] = useState<any>(null);
   const [loyaltyRewards, setLoyaltyRewards] = useState<any[]>([]);
   const [loyaltyInventory, setLoyaltyInventory] = useState<any[]>([]);
@@ -373,6 +375,33 @@ export default function StaffDashboard() {
     finally {setLoyaltyBusy(false);}
   }
 
+
+  async function recoverLoyaltyCard() {
+    const phone=loyaltyRecoveryPhone.trim();
+    if(!phone)return;
+    setLoyaltyBusy(true);setLoyaltyMessage('');setLoyaltyRecoveryUrl('');
+    try {
+      const result=await api.post('/api/staff/loyalty/recover',{phone});
+      setLoyaltyCard(result.data?.card||null);
+      setLoyaltyRewards(result.data?.rewards||[]);
+      setLoyaltyOwner(!!result.data?.owner);
+      setLoyaltyCode(String(result.data?.card?.id||''));
+      const token=String(result.data?.token||'');
+      if(!token)throw new Error('The card was found, but a new private link could not be generated.');
+      setLoyaltyRecoveryUrl(window.location.origin+'/loyalty/card?token='+encodeURIComponent(token));
+      setLoyaltyMessage('Existing loyalty card found. A new private link has been generated; the customer’s stamps and rewards are unchanged.');
+    } catch(err) {setLoyaltyMessage(err instanceof Error?err.message:'Could not recover this loyalty card.');}
+    finally {setLoyaltyBusy(false);}
+  }
+
+  async function copyRecoveredLoyaltyLink() {
+    try {
+      await navigator.clipboard.writeText(loyaltyRecoveryUrl);
+      setLoyaltyMessage('Customer loyalty card link copied. Send it privately to the customer.');
+    } catch {
+      setLoyaltyMessage('Copy was blocked by this browser. You can select and copy the link shown below.');
+    }
+  }
 
   async function redeemLoyaltyReward(rewardId:string) {
     setLoyaltyBusy(true);setLoyaltyMessage('');
@@ -1132,6 +1161,20 @@ export default function StaffDashboard() {
         <div className="staff-section-head">
           <div><p className="staff-eyebrow">PAWS & BREW REWARDS</p><h2>Digital loyalty cards</h2></div>
           <span className="staff-muted">10 visits = 1 scratch card</span>
+        </div>
+        <div className="staff-loyalty-panel">
+          <h3>Find & recover a customer’s card</h3>
+          <p className="staff-muted">If a customer loses their bookmark or private link, search using the mobile number they registered with. This recovers the existing card and keeps all stamps and rewards. Generating a new link replaces the previous private link.</p>
+          {loyaltyOwner ? <div className="staff-loyalty-lookup">
+            <label>Registered customer mobile number<input type="tel" value={loyaltyRecoveryPhone} onChange={e=>setLoyaltyRecoveryPhone(e.target.value)} placeholder="09XX XXX XXXX"/></label>
+            <button className="staff-verify-payment" onClick={recoverLoyaltyCard} disabled={loyaltyBusy||!loyaltyRecoveryPhone.trim()}>{loyaltyBusy?'Searching…':'Find customer & generate link'}</button>
+          </div> : <small>Only the loyalty program owner can recover customer links.</small>}
+          {loyaltyRecoveryUrl&&<div className="staff-loyalty-rewards">
+            <b>New private customer card link</b>
+            <p className="staff-muted">Send this link directly to the customer. Their previous link will no longer work.</p>
+            <input readOnly value={loyaltyRecoveryUrl} aria-label="Recovered private loyalty card link"/>
+            <button className="staff-secondary" onClick={copyRecoveredLoyaltyLink}>Copy customer link</button>
+          </div>}
         </div>
         <div className="staff-loyalty-panel">
           <p className="staff-muted">Scan the customer's QR code with a QR scanner, or enter the card code shown in the QR. Staff can look up cards; only the owner account can award order stamps.</p>
