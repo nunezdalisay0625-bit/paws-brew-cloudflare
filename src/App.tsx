@@ -96,6 +96,7 @@ function LoyaltyPortal() {
   const [busy,setBusy]=useState(false);
   const [revealed,setRevealed]=useState('');
   const [copied,setCopied]=useState(false);
+  const [showStampPopup,setShowStampPopup]=useState(false);
   const cardUrl=token ? window.location.origin+'/loyalty/card?token='+encodeURIComponent(token) : '';
   async function register(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();setBusy(true);setError('');
@@ -107,13 +108,22 @@ function LoyaltyPortal() {
     } catch(err) {setError(err instanceof Error?err.message:'Registration failed. Please try again.');}
     finally {setBusy(false);}
   }
-  async function loadCard(currentToken:string) {
-    setBusy(true);setError('');
+  async function loadCard(currentToken:string,silent=false) {
+    if(!silent)setBusy(true);setError('');
     try {
       const result=await api.get('/api/loyalty/card?token='+encodeURIComponent(currentToken));
-      setCard(result.data.card);setRewards(result.data.rewards||[]);
-    } catch(err) {setError(err instanceof Error?err.message:'Could not load your loyalty card.');}
-    finally {setBusy(false);}
+      const nextCard=result.data.card;
+      const totalStamps=Number(nextCard.totalStamps||0);
+      const seenKey='paws-brew-seen-stamps:'+currentToken;
+      const previouslySeen=window.localStorage.getItem(seenKey);
+      if(previouslySeen===null)window.localStorage.setItem(seenKey,String(totalStamps));
+      else if(totalStamps>Number(previouslySeen)) {
+        setShowStampPopup(true);
+        window.localStorage.setItem(seenKey,String(totalStamps));
+      }
+      setCard(nextCard);setRewards(result.data.rewards||[]);
+    } catch(err) {if(!silent)setError(err instanceof Error?err.message:'Could not load your loyalty card.');}
+    finally {if(!silent)setBusy(false);}
   }
   async function scratch() {
     if(!token||busy)return;
@@ -125,7 +135,7 @@ function LoyaltyPortal() {
     } catch(err) {setError(err instanceof Error?err.message:'Could not open your scratch card.');}
     finally {setBusy(false);}
   }
-  useEffect(()=>{if(path==='/loyalty/card'&&token)loadCard(token);},[]);
+  useEffect(()=>{if(path==='/loyalty/card'&&token){loadCard(token);const refresh=window.setInterval(()=>loadCard(token,true),10000);return ()=>window.clearInterval(refresh);}},[]);
   async function copyLink() {
     try {await navigator.clipboard.writeText(cardUrl);setCopied(true);} catch {setError('Please copy this page link from your browser address bar.');}
   }
@@ -165,6 +175,7 @@ function LoyaltyPortal() {
           </div>
           <div className="loyalty-history"><b>Your rewards</b>{rewards.length?rewards.map((r:any)=><div key={r.id}><span>{r.prize_name}</span><small>{r.redeemed_at?'Redeemed':'Not yet redeemed'} · {new Date(r.created_at).toLocaleDateString('en-PH')}</small></div>):<p>No rewards yet. Keep ordering!</p>}</div>
           <div className="loyalty-history loyalty-review-invite"><b>Enjoying your Paws & Brew experience? 💛</b><p>We’d love to hear from you! Leave us a review on Facebook and help more Ka-Paws discover us. 🐾☕</p><a className="primary-btn" href={FACEBOOK_REVIEW} target="_blank" rel="noreferrer">Leave us a Facebook Review</a></div>
+          {showStampPopup&&<div className="modal-backdrop loyalty-thanks-backdrop" role="presentation"><div className="booking-modal loyalty-thanks-modal" role="dialog" aria-modal="true" aria-labelledby="loyalty-thanks-title"><button className="close-modal" onClick={()=>setShowStampPopup(false)} aria-label="Close">×</button><span className="eyebrow dark">PAWS & BREW REWARDS</span><h2 id="loyalty-thanks-title">🐾 Thank You, Ka-Paw! 💛</h2><p><b>Your order stamp has been added!</b></p><p>Thank you for your continued love and support. Every order means so much to us, and we’re grateful to have you as part of the Paws & Brew family.</p><h3>We’d love to hear from you!</h3><p>Your feedback helps us serve you better. If you enjoyed your Paws & Brew experience, please take a moment to leave us a review on Facebook.</p><a className="primary-btn" href={FACEBOOK_REVIEW} target="_blank" rel="noreferrer">Leave a Facebook Review</a><button className="loyalty-copy" onClick={()=>setShowStampPopup(false)}>Maybe later</button><small>Thank you for supporting Paws & Brew! 🐾☕</small></div></div>}
           <button className="loyalty-copy" onClick={copyLink}>{copied?'Card link copied':'Copy my private card link'}</button>
         </>}
       </>}
