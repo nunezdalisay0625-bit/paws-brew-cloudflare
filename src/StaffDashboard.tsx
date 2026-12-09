@@ -832,8 +832,12 @@ export default function StaffDashboard() {
         </div>
       </header>
       {pushMessage && <p className="staff-push-message" role="status">{pushMessage}</p>}
+      <nav className="staff-sidebar" aria-label="Dashboard sections">
+        <a href="#staff-overview">Overview</a><a href="#staff-orders">Orders</a><a href="#staff-services">Services</a><a href="#staff-feedback">Reviews &amp; Complaints</a><a href="#staff-loyalty">Customer Loyalty</a><a href="#staff-reports">Reports</a>
+      </nav>
 
-      <section className="staff-stats">
+
+      <section className="staff-stats" id="staff-overview">
         <div className="staff-stat"><ShoppingBag /><b>{orders.length}<small>All orders</small></b></div>
         <div className="staff-stat"><Clock3 /><b>{activeOrders}<small>Active orders</small></b></div>
         <div className="staff-stat"><CalendarDays /><b>{pendingReservations}<small>Pending service requests</small></b></div>
@@ -852,7 +856,7 @@ export default function StaffDashboard() {
 
       {msg && <p className="staff-error">{msg}</p>}
 
-      <section className="staff-section">
+      <section className="staff-section" id="staff-orders">
         <div className="staff-section-head">
           <div>
             <p className="staff-eyebrow">CUSTOMER ORDERS</p>
@@ -985,7 +989,7 @@ export default function StaffDashboard() {
         </section>
       </section>
 
-      <section className="staff-section">
+      <section className="staff-section" id="staff-services">
         <div className="staff-section-head">
           <div>
             <p className="staff-eyebrow">MANUAL SERVICE RECORDS</p>
@@ -1108,7 +1112,7 @@ export default function StaffDashboard() {
         </section>
       </section>
 
-      <section className="staff-section staff-sales-report">
+      <section className="staff-section staff-sales-report" id="staff-reports">
         <div className="staff-section-head">
           <div>
             <p className="staff-eyebrow">SALES OVERVIEW</p>
@@ -1173,7 +1177,7 @@ export default function StaffDashboard() {
       </section>
 
 
-      <section className="staff-section staff-feedback-section">
+      <section className="staff-section staff-feedback-section" id="staff-feedback">
         <div className="staff-section-head">
           <div><p className="staff-eyebrow">CUSTOMER VOICE</p><h2>Reviews &amp; Complaints</h2></div>
           <span className="staff-muted">{feedback.filter(item=>item.status==='new').length} new submissions</span>
@@ -1192,7 +1196,7 @@ export default function StaffDashboard() {
           </article>)}</div>}
       </section>
 
-      <section className="staff-section staff-loyalty-section">
+      <section className="staff-section staff-loyalty-section" id="staff-loyalty">
         <div className="staff-section-head">
           <div><p className="staff-eyebrow">PAWS & BREW REWARDS</p><h2>Digital loyalty cards</h2></div>
           <span className="staff-muted">10 visits = 1 scratch card</span>
