@@ -35,6 +35,10 @@ const menu: Array<{ category: string; note?: string; items: [string, number][] }
       ['Mango Kani Salad Bowl', 169],
       ['Waldorf Salad Bowl', 169],
       ['Chicken Caesar Salad Bowl', 169],
+      ['Hungarian Sausage with Fried Rice & Egg', 180],
+      ['Chicken Popcorn with Fried Rice & Egg (Honey Sriracha)', 180],
+      ['Chicken Popcorn with Fried Rice & Egg (Four Seasons)', 180],
+      ['Chicken Popcorn with Fried Rice & Egg (Spicy Texas BBQ)', 180],
     ],
   },
   {
@@ -404,27 +408,7 @@ function App() {
               <button className="primary-btn" onClick={() => { setOrderOpen(true); setOrderSubmitted(false); }}>
                 <ShoppingCart size={18} /> Start your order
               </button>
-              <a className="facebook-order-link" href={FACEBOOK} target="_blank" rel="noreferrer">
-                <MessageCircle size={17} /> Bulk orders or questions? Chat with us
-              </a>
             </div>
-          </div>
-        </section>
-
-        <section className="space-section">
-          <div className="space-copy">
-            <span className="eyebrow dark">PAWS & BREW, AT YOUR PLACE</span>
-            <h2>
-              Good food.
-              <br />
-              <em>Great coffee & cocktails.</em>
-            </h2>
-            <p>
-              Enjoy good food, great coffee, and refreshing cocktails straight at home. We also offer a coffee and cocktail bar for birthdays, parties, and all your special occasions.
-            </p>
-            <a className="primary-btn" href={FACEBOOK} target="_blank" rel="noreferrer">
-              <MessageCircle size={18} /> Message us <ArrowRight size={18} />
-            </a>
           </div>
         </section>
 
