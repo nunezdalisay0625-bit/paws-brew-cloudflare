@@ -714,7 +714,7 @@ export default function StaffDashboard() {
   ).length;
   const completedOrders = orders.filter(order => order.status === 'completed').length;
   const salesReport = useMemo(() => orderReportPeriods(orders), [orders]);
-  const serviceReservations = reservations.filter(reservation => ['coffee_bar','bulk_order'].includes(reservation.requestType));
+  const serviceReservations = reservations.filter(reservation => ['coffee_bar','cocktail_bar','grazing_table','bulk_order'].includes(reservation.requestType));
   const pendingReservations = serviceReservations.filter(reservation => reservation.status === 'pending').length;
   const shownReservations = useMemo(
     () => serviceReservations.filter(reservation =>
