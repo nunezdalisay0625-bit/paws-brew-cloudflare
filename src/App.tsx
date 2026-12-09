@@ -193,8 +193,7 @@ function WelcomeHub() {
     <div className="welcome-lights" aria-hidden="true">✦　✧　✦　✧　✦　✧　✦</div>
     <section className="welcome-shell">
       <img src="/resources/paws-and-brew-logo.png" alt="Paws & Brew" className="welcome-logo"/>
-      <span className="eyebrow dark">A LITTLE HOLIDAY CHEER</span>
-      <h1>Welcome to <em>Paws & Brew</em></h1>
+      <h1>Welcome to<br/><em>Paws &amp; Brew</em></h1>
       <p className="welcome-intro">Good coffee, good food, and happy paws — made fresh and delivered with care.</p>
       <div className="welcome-actions">
         <a href="/"><span>☕</span><b>Order Here</b><small>Browse our menu and order for delivery</small><strong>→</strong></a>
