@@ -498,3 +498,13 @@ footer small { color: #c9b9a4; margin-top: 12px; }
 .staff-feedback-message{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:10px;background:#faf7ef;color:#514330;font-size:13px;line-height:1.55}
 .staff-feedback-card .staff-status-control select{width:100%;min-height:42px;margin-top:7px;padding:9px 11px;border:1px solid #d9ceb8;border-radius:9px;background:#fff}
 @media(max-width:650px){.staff-feedback-list{grid-template-columns:1fr}.welcome-lights{font-size:16px}}
+
+/* Staff dashboard task navigation */
+.staff-sidebar{position:sticky;top:0;z-index:20;display:flex;flex-direction:column;gap:5px;width:190px;float:left;margin:0 22px 20px 0;padding:12px;border:1px solid #e7dfd0;border-radius:15px;background:#fffdf8;box-sizing:border-box}
+.staff-sidebar a{display:block;padding:10px 12px;border-radius:9px;color:#514330;text-decoration:none;font-size:13px;font-weight:750}
+.staff-sidebar a:hover{background:#f5edda;color:#087d79}
+.staff-page{scroll-behavior:smooth}
+.staff-page>section[id]{scroll-margin-top:18px}
+@media(min-width:1000px){.staff-sidebar{position:sticky;top:16px}.staff-page>.staff-section,.staff-page>.staff-stats,.staff-page>.staff-reservation-notice,.staff-page>.staff-error{margin-left:220px}}
+@media(max-width:999px){.staff-sidebar{float:none;width:100%;flex-direction:row;overflow-x:auto;white-space:nowrap;margin:12px 0 18px}.staff-sidebar a{flex:0 0 auto}}
+@media(max-width:560px){.staff-sidebar{gap:3px;padding:7px}.staff-sidebar a{padding:9px 10px;font-size:12px}}
