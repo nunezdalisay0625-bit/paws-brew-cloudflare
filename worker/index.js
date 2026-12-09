@@ -159,7 +159,17 @@ export default {
    return user?json({user}):fail('Staff access required. Please sign in.',401);
   }
    
-   if(path==='/api/loyalty/register'&&method==='POST'){
+   if(path==='/api/feedback'&&method==='POST'){
+   if(!env.DB)return fail('Feedback is temporarily unavailable.',503);
+   await env.DB.prepare("CREATE TABLE IF NOT EXISTS paws_brew_feedback (id TEXT PRIMARY KEY, name TEXT NOT NULL, rating INTEGER NOT NULL, message TEXT NOT NULL, type TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run();
+   const input=await body(request)||{},name=String(input.name||'').trim(),message=String(input.message||'').trim(),rating=Number(input.rating),type=String(input.type||'review');
+   if(name.length<2||name.length>100||!Number.isInteger(rating)||rating<1||rating>5||message.length<5||message.length>3000||!['review','complaint'].includes(type))return fail('Please enter your name, a 1–5 star rating, and feedback of at least 5 characters.');
+   const id=uuid(),created=stamp();
+   await env.DB.prepare('INSERT INTO paws_brew_feedback (id,name,rating,message,type,status,created_at,updated_at) VALUES (?,?,?,?,?,\'new\',?,?)').bind(id,name,rating,message,type,created,created).run();
+   scheduleStaffNotification(ctx,env,{title:'New customer '+type,body:name+' · '+rating+'/5 stars',data:{url:'/staff',type:'feedback'}});
+   return json({ok:true,id},201);
+  }
+  if(path==='/api/loyalty/register'&&method==='POST'){
     if(!env.DB)return fail('Loyalty registration is temporarily unavailable.',503);
     await ensureLoyaltyTables(env.DB);
     const input=await body(request)||{},name=String(input.name||'').trim(),phone=normPhone(input.phone),email=String(input.email||'').trim().toLowerCase();
@@ -294,6 +304,19 @@ export default {
     const now=stamp();
     await env.DB.prepare('INSERT INTO paws_brew_push_subscriptions (endpoint,email,subscription_json,created_at,updated_at) VALUES (?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET email=excluded.email,subscription_json=excluded.subscription_json,updated_at=excluded.updated_at').bind(subscription.endpoint,user.email,JSON.stringify(subscription),now,now).run();
     return json({ok:true,enabled:true});
+   }
+   if(path==='/api/staff/feedback'&&method==='GET'){
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS paws_brew_feedback (id TEXT PRIMARY KEY, name TEXT NOT NULL, rating INTEGER NOT NULL, message TEXT NOT NULL, type TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run();
+    const {results=[]}=await env.DB.prepare('SELECT id,name,rating,message,type,status,created_at AS createdAt,updated_at AS updatedAt FROM paws_brew_feedback ORDER BY created_at DESC LIMIT 500').all();
+    return json({feedback:results});
+   }
+   const feedbackMatch=path.match(/^\/api\/staff\/feedback\/([^/]+)$/);
+   if(feedbackMatch&&method==='PUT'){
+    const input=await body(request)||{},status=String(input.status||'');
+    if(!['new','under_review','resolved','approved_for_posting','published'].includes(status))return fail('Invalid feedback status.');
+    const result=await env.DB.prepare('UPDATE paws_brew_feedback SET status=?,updated_at=? WHERE id=?').bind(status,stamp(),feedbackMatch[1]).run();
+    if(!result.meta.changes)return fail('Feedback not found.',404);
+    return json({ok:true,id:feedbackMatch[1],status});
    }
    if(path==='/api/staff/orders'&&method==='GET'){
     try{await env.DB.prepare('ALTER TABLE paws_brew_orders ADD COLUMN delivery_zone TEXT').run();}catch(error){if(!String(error).toLowerCase().includes('duplicate column'))throw error;}
