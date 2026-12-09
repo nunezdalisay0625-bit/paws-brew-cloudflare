@@ -375,10 +375,16 @@ export default {
    return fail('Staff endpoint not found.',404);
   }
   if(path==='/api/reservations'&&method==='POST'){
-   if(!env.DB)return fail('Table reservations are temporarily unavailable because the Pages D1 database binding DB is not configured.',503);
-   const input=await body(request)||{},name=String(input.name||'').trim(),phone=normPhone(input.phone),date=String(input.date||''),time=String(input.time||''),guests=Number(input.guests),pets=['Yes','yes',true,1].includes(input.pets),notes=String(input.notes||'').trim();
-   if(name.length<2||!validPhone(phone)||!/^(\d{4})-(\d{2})-(\d{2})$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||!Number.isInteger(guests)||guests<1||guests>20)return fail('Please check your reservation details.');
-   const id=uuid();await env.DB.prepare('INSERT INTO paws_brew_reservations (id,name,phone,date,time,guests,pets,notes,status,created_at) VALUES (?,?,?,?,?,?,?, ?,\'pending\',?)').bind(id,name,phone,date,time,guests,pets?1:0,notes,stamp()).run();scheduleStaffNotification(ctx,env,{title:'New Paws & Brew table reservation',body:name+' · '+date+' '+time+' · '+guests+' guest(s)',data:{url:'/staff',type:'reservation'}});return json({ok:true,id,status:'pending'},201);
+   if(!env.DB)return fail('Service requests are temporarily unavailable because the database is not configured.',503);
+   for(const [column,type] of [['request_type','TEXT'],['location','TEXT'],['details','TEXT']]){
+    try{await env.DB.prepare('ALTER TABLE paws_brew_reservations ADD COLUMN '+column+' '+type).run();}catch(error){if(!String(error).toLowerCase().includes('duplicate column'))throw error;}
+   }
+   const input=await body(request)||{},requestType=String(input.requestType||'coffee_bar'),name=String(input.name||'').trim(),phone=normPhone(input.phone),date=String(input.date||''),time=String(input.time||''),guests=Number(input.guests),location=String(input.location||'').trim(),details=String(input.details||input.notes||'').trim(),pets=false;
+   if(!['coffee_bar','cocktail_bar','grazing_table','bulk_order'].includes(requestType)||name.length<2||name.length>100||!validPhone(phone)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)||!Number.isInteger(guests)||guests<1||guests>1000||location.length<4||location.length>500||details.length>3000)return fail('Please check your service request details.');
+   const id=uuid(),created=stamp();
+   await env.DB.prepare("INSERT INTO paws_brew_reservations (id,request_type,name,phone,date,time,guests,pets,location,details,notes,status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?, 'pending',?)").bind(id,requestType,name,phone,date,time,guests,0,location,details,details,created).run();
+   scheduleStaffNotification(ctx,env,{title:'New Paws & Brew service request',body:requestType.replace('_',' ')+' · '+name+' · '+date,data:{url:'/staff',type:'reservation'}});
+   return json({ok:true,id,status:'pending'},201);
   }
   return fail('Not found.',404);
  }
