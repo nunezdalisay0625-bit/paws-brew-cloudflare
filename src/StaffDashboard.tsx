@@ -992,52 +992,13 @@ export default function StaffDashboard() {
       <section className="staff-section" id="staff-services">
         <div className="staff-section-head">
           <div>
-            <p className="staff-eyebrow">MANUAL SERVICE RECORDS</p>
-            <h2>Coffee & cocktail bar reservations and bulk orders</h2>
+            <p className="staff-eyebrow">CUSTOMER SERVICE REQUESTS</p>
+            <h2>Service requests</h2>
           </div>
-          <span className="staff-muted">{pendingReservations} pending · staff-managed records</span>
+          <span className="staff-muted">{pendingReservations} pending · customer submissions</span>
         </div>
 
-        <form className="staff-service-form" onSubmit={createReservationRecord}>
-          <div className="staff-form-intro">
-            <b>Add a service request</b>
-            <p>Record requests received by phone, Messenger, or in person. These entries are for staff tracking only and are not submitted by customers through the website.</p>
-          </div>
-          <label className="staff-form-field-wide">Request type
-            <select value={reservationForm.requestType} onChange={event => setReservationForm(current => ({ ...current, requestType: event.target.value }))}>
-              <option value="coffee_bar">Coffee Bar</option>
-              <option value="cocktail_bar">Cocktail Bar</option>
-              <option value="grazing_table">Grazing Table</option>
-              <option value="bulk_order">Bulk Orders</option>
-            </select>
-          </label>
-          <label>Customer name
-            <input required value={reservationForm.name} onChange={event => setReservationForm(current => ({ ...current, name: event.target.value }))} placeholder="Full name" />
-          </label>
-          <label>Mobile number
-            <input required type="tel" value={reservationForm.phone} onChange={event => setReservationForm(current => ({ ...current, phone: event.target.value }))} placeholder="09XX XXX XXXX" />
-          </label>
-          <label>Event / required date
-            <input required type="date" value={reservationForm.date} onChange={event => setReservationForm(current => ({ ...current, date: event.target.value }))} />
-          </label>
-          <label>Time
-            <input required type="time" value={reservationForm.time} onChange={event => setReservationForm(current => ({ ...current, time: event.target.value }))} />
-          </label>
-          <label className="staff-form-field-wide">Location / delivery address
-            <input required value={reservationForm.location} onChange={event => setReservationForm(current => ({ ...current, location: event.target.value }))} placeholder="Event venue or delivery address" />
-          </label>
-          <label className="staff-form-field-wide">Number of guests / quantity (optional)
-            <input type="number" min="1" value={reservationForm.guests} onChange={event => setReservationForm(current => ({ ...current, guests: event.target.value }))} />
-          </label>
-          <label className="staff-form-field-wide">Event details / items requested
-            <textarea required rows={4} value={reservationForm.details} onChange={event => setReservationForm(current => ({ ...current, details: event.target.value }))} placeholder="Package, menu items, drinks, setup, special instructions, etc." />
-          </label>
-          <div className="staff-form-submit">
-            <button className="staff-verify-payment" type="submit" disabled={reservationCreateBusy}>
-              {reservationCreateBusy ? 'Saving record…' : 'Add service request'}
-            </button>
-          </div>
-        </form>
+
 
         <div className="staff-service-filters">
           <label>Request type
@@ -1061,7 +1022,7 @@ export default function StaffDashboard() {
           <section className="staff-empty">
             <CalendarDays />
             <h2>{serviceReservations.length ? 'No requests match these filters' : 'No service requests recorded yet'}</h2>
-            <p>Staff-entered coffee and cocktail bar reservations and bulk orders will appear here.</p>
+            <p>Customer requests submitted through the Welcome Hub will appear here.</p>
           </section>
         )}
 
