@@ -187,6 +187,102 @@ function LoyaltyPortal() {
   </main>;
 }
 
+
+function WelcomeHub() {
+  return <main className="welcome-page">
+    <div className="welcome-lights" aria-hidden="true">✦　✧　✦　✧　✦　✧　✦</div>
+    <section className="welcome-shell">
+      <img src="/resources/paws-and-brew-logo.png" alt="Paws & Brew" className="welcome-logo"/>
+      <span className="eyebrow dark">A LITTLE HOLIDAY CHEER</span>
+      <h1>Welcome to <em>Paws & Brew</em></h1>
+      <p className="welcome-intro">Good coffee, good food, and happy paws — made fresh and delivered with care.</p>
+      <div className="welcome-actions">
+        <a href="/"><span>☕</span><b>Order Here</b><small>Browse our menu and order for delivery</small><strong>→</strong></a>
+        <a href="/loyalty/register"><span>🐾</span><b>My Loyalty Card</b><small>Join our rewards club and collect stamps</small><strong>→</strong></a>
+        <a href="/feedback"><span>💛</span><b>Leave a Review</b><small>Share a review or send us private feedback</small><strong>→</strong></a>
+        <a href="/services"><span>🎉</span><b>Bulk & Special Events</b><small>Coffee bar, cocktail bar, grazing table, and bulk orders</small><strong>→</strong></a>
+      </div>
+      <p className="welcome-footer">Made with love for our Ka-Paws · San Pedro, Laguna</p>
+      <div className="welcome-decor">🎄　☕　🐾　🎄</div>
+    </section>
+  </main>;
+}
+
+function FeedbackPage() {
+  const [name,setName]=useState('');
+  const [rating,setRating]=useState(5);
+  const [message,setMessage]=useState('');
+  const [type,setType]=useState<'review'|'complaint'>('review');
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [done,setDone]=useState(false);
+  async function submit(event:React.FormEvent<HTMLFormElement>){
+    event.preventDefault();setBusy(true);setError('');
+    try{await api.post('/api/feedback',{name,rating,message,type});setDone(true);}
+    catch(err){setError(err instanceof Error?err.message:'We could not send your feedback. Please try again.');}
+    finally{setBusy(false);}
+  }
+  return <main className="loyalty-page">
+    <a className="loyalty-back" href="/welcome">← Welcome to Paws & Brew</a>
+    <section className="loyalty-card-shell">
+      <span className="eyebrow dark">YOUR VOICE MATTERS</span>
+      {done?<><h1>Thank you, Ka-Paw! 💛</h1><p>Your {type} has been sent privately to our team. We appreciate you taking the time to share it.</p><a className="primary-btn" href="/welcome">Back to Welcome Hub</a></>:<>
+        <h1>Share your experience</h1>
+        <p>Your feedback helps us serve you better. Complaints are sent privately to our team and are never published automatically.</p>
+        <form className="loyalty-form" onSubmit={submit}>
+          <label>Your name<input required minLength={2} maxLength={100} value={name} onChange={e=>setName(e.target.value)} placeholder="Your name"/></label>
+          <label>What would you like to send?
+            <select value={type} onChange={e=>setType(e.target.value as 'review'|'complaint')}><option value="review">Review</option><option value="complaint">Private complaint</option></select>
+          </label>
+          <label>Rating
+            <select value={rating} onChange={e=>setRating(Number(e.target.value))}>{[5,4,3,2,1].map(n=><option key={n} value={n}>{n} star{n===1?'':'s'}</option>)}</select>
+          </label>
+          <label>Your feedback<textarea required minLength={5} maxLength={3000} rows={5} value={message} onChange={e=>setMessage(e.target.value)} placeholder="Tell us about your experience..."/></label>
+          {error&&<p className="loyalty-error">{error}</p>}
+          <button className="primary-btn" disabled={busy}>{busy?'Sending…':'Submit feedback'}</button>
+        </form>
+      </>}
+    </section>
+  </main>;
+}
+
+function ServicesPage() {
+  const [form,setForm]=useState({requestType:'coffee_bar',name:'',phone:'',date:'',time:'',guests:'1',location:'',details:''});
+  const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [done,setDone]=useState(false);
+  async function submit(event:React.FormEvent<HTMLFormElement>){
+    event.preventDefault();setBusy(true);setError('');
+    try{await api.post('/api/reservations',{...form,guests:Number(form.guests),pets:false,notes:form.details});setDone(true);}
+    catch(err){setError(err instanceof Error?err.message:'We could not send your request. Please try again.');}
+    finally{setBusy(false);}
+  }
+  const change=(key:string,value:string)=>setForm(current=>({...current,[key]:value}));
+  return <main className="loyalty-page">
+    <a className="loyalty-back" href="/welcome">← Welcome to Paws & Brew</a>
+    <section className="loyalty-card-shell">
+      <span className="eyebrow dark">CELEBRATE WITH PAWS & BREW</span>
+      {done?<><h1>Request received! 🎉</h1><p>Thank you. Our team will review your request and contact you to discuss availability and details.</p><a className="primary-btn" href="/welcome">Back to Welcome Hub</a></>:<>
+        <h1>Bulk & special events</h1><p>Tell us what you’re planning. This is a request only; our team will contact you to confirm details and availability.</p>
+        <form className="loyalty-form" onSubmit={submit}>
+          <label>Service
+            <select value={form.requestType} onChange={e=>change('requestType',e.target.value)}>
+              <option value="coffee_bar">Coffee Bar</option><option value="cocktail_bar">Cocktail Bar</option><option value="grazing_table">Grazing Table</option><option value="bulk_order">Bulk Orders</option>
+            </select>
+          </label>
+          <label>Full name<input required minLength={2} value={form.name} onChange={e=>change('name',e.target.value)} /></label>
+          <label>Mobile number<input required type="tel" value={form.phone} onChange={e=>change('phone',e.target.value)} placeholder="09XX XXX XXXX"/></label>
+          <label>Event / required date<input required type="date" value={form.date} onChange={e=>change('date',e.target.value)}/></label>
+          <label>Preferred time<input required type="time" value={form.time} onChange={e=>change('time',e.target.value)}/></label>
+          <label>Estimated guests / quantity<input required type="number" min="1" max="1000" value={form.guests} onChange={e=>change('guests',e.target.value)}/></label>
+          <label>Event location / delivery address<input required value={form.location} onChange={e=>change('location',e.target.value)} placeholder="Complete address"/></label>
+          <label>Details<textarea rows={4} value={form.details} onChange={e=>change('details',e.target.value)} placeholder="Tell us what you need, quantities, preferences, and other details."/></label>
+          {error&&<p className="loyalty-error">{error}</p>}
+          <button className="primary-btn" disabled={busy}>{busy?'Sending request…':'Send service request'}</button>
+        </form>
+      </>}
+    </section>
+  </main>;
+}
+
 function App() {
   const [activeCategory, setActiveCategory] = useState('All');
   const [cart, setCart] = useState<Array<{ name: string; price: number; quantity: number }>>([]);
@@ -271,6 +367,9 @@ function App() {
 
   const normalizedPath = window.location.pathname.replace(/\/+$/, "") || "/";
   if (normalizedPath === "/staff" || normalizedPath === "/staff/index.html" || window.location.hash === "#staff") return <StaffDashboard />;
+  if (normalizedPath === "/welcome") return <WelcomeHub />;
+  if (normalizedPath === "/feedback") return <FeedbackPage />;
+  if (normalizedPath === "/services") return <ServicesPage />;
   if (normalizedPath === "/loyalty/register" || normalizedPath === "/loyalty/card") return <LoyaltyPortal />;
 
   return (
