@@ -193,8 +193,13 @@ function smsForReservation(reservation: Reservation, status: string) {
     case 'cancelled':
       return 'Hi ' + name + '. Your Paws & Brew ' + type + ' record has been marked as cancelled. Please contact us if you need assistance.';
     case 'pending':
-    default:
-      return 'Hi ' + name + '! We have recorded your Paws & Brew ' + type + ' request for ' + when + '. We will confirm the details with you shortly.';
+    default: {
+      const guests = reservation.guests ? ' Estimated guests / quantity: ' + reservation.guests + '.' : '';
+      const location = reservation.location ? ' Event / delivery location: ' + reservation.location + '.' : '';
+      const details = reservation.details || reservation.notes;
+      const requestDetails = details ? ' Details: ' + details + '.' : '';
+      return 'Hi ' + name + '! Thank you for contacting Paws & Brew. We have received your ' + type + ' service request for ' + when + '. We are reviewing the details and will contact you to discuss availability, arrangements, and any next steps. Please note that your request is not yet a confirmed booking. We appreciate your interest!'+guests+location+requestDetails;
+    }
   }
 }
 
@@ -695,14 +700,15 @@ export default function StaffDashboard() {
     }
   }
 
-  async function copyReservationSms(id: string) {
+  async function copyReservationSms(reservation: Reservation) {
+    const id = reservation.id;
     const item = generatedReservationSms[id];
-    if (!item) return;
+    const message = item?.text || smsForReservation(reservation, 'pending');
     try {
-      await navigator.clipboard.writeText(item.text);
+      await navigator.clipboard.writeText(message);
       setGeneratedReservationSms(current => ({
         ...current,
-        [id]: { ...current[id], copied: true },
+        [id]: { text: message, copied: true },
       }));
     } catch {
       setMsg('Copy was unavailable on this device. Please select and copy the message manually.');
@@ -1062,16 +1068,14 @@ export default function StaffDashboard() {
                   {reservationStatuses.map(status => <option key={status[0]} value={status[0]}>{status[1]}</option>)}
                 </select>
               </label>
-              {generatedReservationSms[reservation.id] && (
-                <section className="staff-sms-panel">
-                  <div className="staff-sms-heading"><b>Customer message · Ready to send</b><span>Copy and send manually</span></div>
-                  <textarea readOnly value={generatedReservationSms[reservation.id].text} rows={4} aria-label="Generated service request message" />
-                  <button className="staff-copy-sms" onClick={() => copyReservationSms(reservation.id)}>
-                    {generatedReservationSms[reservation.id].copied ? <Check size={16} /> : <Copy size={16} />}
-                    {generatedReservationSms[reservation.id].copied ? 'Copied' : 'Copy message'}
-                  </button>
-                </section>
-              )}
+              <section className="staff-sms-panel">
+                <div className="staff-sms-heading"><b>Customer message · Ready to send</b><span>Copy and send manually</span></div>
+                <textarea readOnly value={generatedReservationSms[reservation.id]?.text || smsForReservation(reservation, 'pending')} rows={5} aria-label="Generated service request message" />
+                <button className="staff-copy-sms" onClick={() => copyReservationSms(reservation)}>
+                  {generatedReservationSms[reservation.id]?.copied ? <Check size={16} /> : <Copy size={16} />}
+                  {generatedReservationSms[reservation.id]?.copied ? 'Copied' : 'Copy message'}
+                </button>
+              </section>
             </article>
           ))}
         </section>
