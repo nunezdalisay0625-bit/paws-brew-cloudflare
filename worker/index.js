@@ -5,7 +5,11 @@ const MENU = new Map([
 ['Strawberry Milkshake',95],['Blueberry Milkshake',95],['Lychee Milkshake',95],['Mango Milkshake',95],['Mixed Berries Milkshake',125],
 ['Margarita',205],['Tequila Sunrise',205],['Blue Splash',205],['Tequila Mojito (Blueberry)',205],['Tequila Mojito (Strawberry)',205],['Tequila Mojito (Lime)',205],
 ['Chocolate Heaven Waffles',149],['Blueberry Waffles',149],['Strawberry Waffles',149],['Cheesy Chicken Empanada',105],['Nachos (Solo)',70],['Nachos (Family)',150],['Chicken Wrap',149],['Cheesy Beef Quesadilla (3 pcs)',149],['Soft Tacos (3 pcs)',149],
-['Mango Kani Salad Bowl',169],['Waldorf Salad Bowl',169],['Chicken Caesar Salad Bowl',169]
+['Mango Kani Salad Bowl',169],['Waldorf Salad Bowl',169],['Chicken Caesar Salad Bowl',169],
+['Hungarian Sausage with Fried Rice & Egg',180],
+['Chicken Popcorn with Fried Rice & Egg (Honey Sriracha)',180],
+['Chicken Popcorn with Fried Rice & Egg (Four Seasons)',180],
+['Chicken Popcorn with Fried Rice & Egg (Spicy Texas BBQ)',180]
 ]);
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
 const fail=(error,status=400)=>json({ok:false,error},status);
