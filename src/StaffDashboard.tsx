@@ -772,7 +772,7 @@ export default function StaffDashboard() {
       const selected = monthReservations.filter(reservation => reservation.requestType === exportType);
       downloadCsv(filename + '-' + (exportType === 'coffee_bar' ? 'coffee-cocktail-reservations' : 'bulk-orders') + '.csv',
         ['Request type','Customer name','Mobile number','Event / required date','Time','Location / delivery address','Guests / quantity','Request details','Status','Date recorded'],
-        selected.map(item => [item.requestType === 'bulk_order' ? 'Bulk order' : 'Coffee & cocktail bar reservation', item.name, item.phone, item.date, item.time, item.location || '', item.guests || '', item.details || item.notes || '', reservationStatusLabel(item.status), item.createdAt])
+        selected.map(item => [({coffee_bar:'Coffee Bar',cocktail_bar:'Cocktail Bar',grazing_table:'Grazing Table',bulk_order:'Bulk Order'} as Record<string,string>)[item.requestType] || 'Service request', item.name, item.phone, item.date, item.time, item.location || '', item.guests || '', item.details || item.notes || '', reservationStatusLabel(item.status), item.createdAt])
       );
       return;
     }
@@ -1043,7 +1043,9 @@ export default function StaffDashboard() {
           <label>Request type
             <select value={reservationTypeFilter} onChange={event => setReservationTypeFilter(event.target.value)}>
               <option value="all">All service requests</option>
-              <option value="coffee_bar">Coffee & cocktail bar reservations</option>
+              <option value="coffee_bar">Coffee Bar</option>
+              <option value="cocktail_bar">Cocktail Bar</option>
+              <option value="grazing_table">Grazing Table</option>
               <option value="bulk_order">Bulk Orders</option>
             </select>
           </label>
