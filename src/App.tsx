@@ -19,7 +19,7 @@ import {
 const FACEBOOK = 'https://www.facebook.com/share/19q1P79xy7/';
 const FACEBOOK_REVIEW = 'https://www.facebook.com/pawsandbrewpolangui';
 
-const menu: Array<{ category: string; note?: string; items: [string, number][] }> = [
+const menu: Array<{ category: string; note?: string; items: [string, number, string?][] }> = [
   {
     category: 'Food & Snacks',
     items: [
@@ -35,10 +35,10 @@ const menu: Array<{ category: string; note?: string; items: [string, number][] }
       ['Mango Kani Salad Bowl', 169],
       ['Waldorf Salad Bowl', 169],
       ['Chicken Caesar Salad Bowl', 169],
-      ['Hungarian Sausage with Fried Rice & Egg', 180],
-      ['Chicken Popcorn with Fried Rice & Egg (Honey Sriracha)', 180],
-      ['Chicken Popcorn with Fried Rice & Egg (Four Seasons)', 180],
-      ['Chicken Popcorn with Fried Rice & Egg (Spicy Texas BBQ)', 180],
+      ['Hungarian Sausage', 180, 'Served with fried rice and egg'],
+      ['Chicken Popcorn – Honey Sriracha', 180, 'Served with fried rice and egg'],
+      ['Chicken Popcorn – Four Seasons', 180, 'Served with fried rice and egg'],
+      ['Chicken Popcorn – Spicy Texas BBQ', 180, 'Served with fried rice and egg'],
     ],
   },
   {
@@ -381,9 +381,9 @@ function App() {
                 </div>
                 {section.note && <p className="menu-note">{section.note}</p>}
                 <ul>
-                  {section.items.map(([name, price]) => (
+                  {section.items.map(([name, price, description]) => (
                     <li key={name as string}>
-                      <span className="menu-item-name">{name}</span>
+                      <span className="menu-item-name">{name}{description && <small className="menu-item-description">{description}</small>}</span>
                       <b>₱{Number(price)}</b>
                       <button
                         className="add-item-btn"
