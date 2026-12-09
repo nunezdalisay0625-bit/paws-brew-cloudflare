@@ -181,7 +181,7 @@ function smsForOrder(order: Order, status: string) {
 
 function smsForReservation(reservation: Reservation, status: string) {
   const name = reservation.name || 'there';
-  const type = reservation.requestType === 'bulk_order' ? 'bulk order' : 'coffee and cocktail bar reservation';
+  const type = ({coffee_bar:'coffee bar',cocktail_bar:'cocktail bar',grazing_table:'grazing table',bulk_order:'bulk order'} as Record<string,string>)[reservation.requestType] || 'service request';
   const when = formatReservationTime(reservation);
   switch (status) {
     case 'confirmed':
@@ -1005,8 +1005,10 @@ export default function StaffDashboard() {
           </div>
           <label className="staff-form-field-wide">Request type
             <select value={reservationForm.requestType} onChange={event => setReservationForm(current => ({ ...current, requestType: event.target.value }))}>
-              <option value="coffee_bar">Coffee & cocktail bar reservation</option>
-              <option value="bulk_order">Bulk order</option>
+              <option value="coffee_bar">Coffee Bar</option>
+              <option value="cocktail_bar">Cocktail Bar</option>
+              <option value="grazing_table">Grazing Table</option>
+              <option value="bulk_order">Bulk Orders</option>
             </select>
           </label>
           <label>Customer name
