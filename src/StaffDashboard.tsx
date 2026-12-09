@@ -236,6 +236,7 @@ export default function StaffDashboard() {
   const [pushMessage, setPushMessage] = useState('');
   const [orders, setOrders] = useState<Order[]>([]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [feedback, setFeedback] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState('');
   const [filter, setFilter] = useState('active');
@@ -454,7 +455,7 @@ export default function StaffDashboard() {
       if (initialReservationsLoaded.current) {
         nextReservations.forEach(reservation => knownReservationIds.current.add(reservation.id));
         initialReservationsLoaded.current = false;
-        const pendingCount = nextReservations.filter(reservation => reservation.status === 'pending' && ['coffee_bar','bulk_order'].includes(reservation.requestType)).length;
+        const pendingCount = nextReservations.filter(reservation => reservation.status === 'pending' && ['coffee_bar','cocktail_bar','grazing_table','bulk_order'].includes(reservation.requestType)).length;
         if (pendingCount > 0) {
           setReservationNotice(pendingCount + ' pending service request(s) need review.');
         }
@@ -473,6 +474,12 @@ export default function StaffDashboard() {
       errors.push('Unable to load service request records.');
     }
 
+    try {
+      const feedbackResult = await api.get('/api/staff/feedback');
+      setFeedback(feedbackResult.data?.feedback ?? []);
+    } catch {
+      errors.push('Unable to load customer reviews and complaints.');
+    }
     setMsg(errors.join(' '));
     setLoading(false);
   }, [user]);
@@ -578,6 +585,15 @@ export default function StaffDashboard() {
     setReservationNotice('');
     knownReservationIds.current.clear();
     initialReservationsLoaded.current = true;
+  }
+
+  async function updateFeedbackStatus(item:any,status:string) {
+    try {
+      await api.put('/api/staff/feedback/'+encodeURIComponent(item.id),{status});
+      setFeedback(current=>current.map(row=>row.id===item.id?{...row,status}:row));
+    } catch(error) {
+      setMsg(error instanceof Error?error.message:'Could not update feedback status.');
+    }
   }
 
   async function updateOrder(order: Order, status: string) {
@@ -1022,7 +1038,7 @@ export default function StaffDashboard() {
             <select value={reservationTypeFilter} onChange={event => setReservationTypeFilter(event.target.value)}>
               <option value="all">All service requests</option>
               <option value="coffee_bar">Coffee & cocktail bar reservations</option>
-              <option value="bulk_order">Bulk orders</option>
+              <option value="bulk_order">Bulk Orders</option>
             </select>
           </label>
           <label>Status
@@ -1045,7 +1061,7 @@ export default function StaffDashboard() {
           {shownReservations.map(reservation => (
             <article className="staff-reservation-card" key={reservation.id}>
               <div className="staff-order-top">
-                <b>{reservation.requestType === 'bulk_order' ? 'Bulk order' : 'Coffee & cocktail bar reservation'} · {reservation.name}</b>
+                <b>{{coffee_bar:'Coffee Bar',cocktail_bar:'Cocktail Bar',grazing_table:'Grazing Table',bulk_order:'Bulk Order'}[reservation.requestType] || 'Service request'} · {reservation.name}</b>
                 <span className={'staff-status status-' + reservation.status}>{reservationStatusLabel(reservation.status)}</span>
               </div>
               <p className="staff-muted">Recorded {new Date(reservation.createdAt).toLocaleString('en-PH')}</p>
@@ -1152,10 +1168,29 @@ export default function StaffDashboard() {
           </article>
         </div>
         <p className="staff-report-note">
-          Select a status to see the count of coffee and cocktail bar reservations and bulk orders.
+          Select a status to review Coffee Bar, Cocktail Bar, Grazing Table, and Bulk Order requests.
         </p>
       </section>
 
+
+      <section className="staff-section staff-feedback-section">
+        <div className="staff-section-head">
+          <div><p className="staff-eyebrow">CUSTOMER VOICE</p><h2>Reviews &amp; Complaints</h2></div>
+          <span className="staff-muted">{feedback.filter(item=>item.status==='new').length} new submissions</span>
+        </div>
+        {!feedback.length ? <section className="staff-empty"><h3>No customer feedback yet</h3><p>Reviews and private complaints submitted through the Welcome Hub will appear here.</p></section> :
+          <div className="staff-feedback-list">{feedback.map(item=><article className="staff-feedback-card" key={item.id}>
+            <div className="staff-order-top"><b>{item.type==='complaint'?'Private complaint':'Customer review'} · {item.name}</b><span className="staff-status">{item.rating}/5 ★</span></div>
+            <p className="staff-muted">{new Date(item.createdAt).toLocaleString('en-PH')}</p>
+            <p className="staff-feedback-message">{item.message}</p>
+            <label className="staff-status-control">Submission status
+              <select value={item.status} onChange={event=>updateFeedbackStatus(item,event.target.value)}>
+                <option value="new">New</option><option value="under_review">Under Review</option><option value="resolved">Resolved</option><option value="approved_for_posting">Approved for Posting</option><option value="published">Published</option>
+              </select>
+            </label>
+            {item.type==='complaint'&&<small className="staff-muted">Private complaint — never posted publicly automatically.</small>}
+          </article>)}</div>}
+      </section>
 
       <section className="staff-section staff-loyalty-section">
         <div className="staff-section-head">
