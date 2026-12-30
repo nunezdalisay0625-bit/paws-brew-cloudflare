@@ -937,12 +937,13 @@ export default function StaffDashboard() {
                       <select value={deliveryZoneDrafts[order.id] ?? order.deliveryZone ?? 'within_2km'} onChange={event => {
                         const zone = event.target.value;
                         setDeliveryZoneDrafts(current => ({ ...current, [order.id]: zone }));
-                        const fixedFee: Record<string, number> = { within_1km: 0, from_1_2_to_2km: 75, from_2_1_to_4km: 150 };
+                        const fixedFee: Record<string, number> = { within_1km: 0, from_1_2_to_2km: 75, from_2_1_to_3km: 85, from_3_1_to_4km: 95 };
                         if (zone in fixedFee) setDeliveryFeeDrafts(current => ({ ...current, [order.id]: String(fixedFee[zone]) }));
                       }}>
                         <option value="within_1km">Up to 1 km · Free delivery (₱0)</option>
                         <option value="from_1_2_to_2km">1.2 km to 2 km · ₱75</option>
-                        <option value="from_2_1_to_4km">2.1 km to 4 km · ₱150</option>
+                        <option value="from_2_1_to_3km">2.1 km to 3 km · ₱85</option>
+                        <option value="from_3_1_to_4km">3.1 km to 4 km · ₱95</option>
                         
                         <option value="beyond_4km">Beyond 4 km · Third-party rider (enter quoted fee)</option>
                       </select>
