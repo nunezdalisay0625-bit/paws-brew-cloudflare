@@ -266,19 +266,19 @@ export default {
    if(!raw.length||raw.length>40)return fail('Your cart is empty or contains too many items.');
    const items=[];for(const item of raw){const itemName=String(item.name||'').trim(),price=MENU.get(itemName),quantity=Number(item.quantity);if(price===undefined||!Number.isInteger(quantity)||quantity<1||quantity>50)return fail('One or more order items are invalid. Refresh the menu and try again.');items.push({name:itemName,price,quantity});}
    if(!address)return fail('Please enter your complete delivery address.');
-   const distanceKm=Number(input.deliveryDistanceKm),zone=String(input.deliveryZone||''),feeInput=Number(input.deliveryFee);
-   if(!Number.isFinite(distanceKm)||distanceKm<=0||distanceKm>100)return fail('Please calculate your delivery road distance before submitting the order.');
-   const expectedZone=distanceKm>4?'beyond_4km':distanceKm>3?'from_3_1_to_4km':distanceKm>2?'from_2_1_to_3km':distanceKm>1?'from_1_2_to_2km':'within_1km';
+   const distanceRaw=input.deliveryDistanceKm,hasDistance=distanceRaw!==null&&distanceRaw!==undefined&&Number.isFinite(Number(distanceRaw))&&Number(distanceRaw)>0&&Number(distanceRaw)<=100;
+   const distanceKm=hasDistance?Number(distanceRaw):null,zone=hasDistance?String(input.deliveryZone||''):'manual_quote_required';
+   const expectedZone=hasDistance?(distanceKm>4?'beyond_4km':distanceKm>3?'from_3_1_to_4km':distanceKm>2?'from_2_1_to_3km':distanceKm>1?'from_1_2_to_2km':'within_1km'):'manual_quote_required';
    const fixedFees={within_1km:0,from_1_2_to_2km:75,from_2_1_to_3km:85,from_3_1_to_4km:95,beyond_4km:0};
-   if(zone!==expectedZone||feeInput!==fixedFees[expectedZone])return fail('The delivery distance or fee is invalid. Please calculate the delivery fee again.');
+   if(hasDistance&&(zone!==expectedZone||Number(input.deliveryFee)!==fixedFees[expectedZone]))return fail('The delivery distance or fee is invalid. Please calculate the delivery fee again.');
    try{await env.DB.prepare('ALTER TABLE paws_brew_orders ADD COLUMN delivery_zone TEXT').run();}catch(error){if(!String(error).toLowerCase().includes('duplicate column'))throw error;}
    try{await env.DB.prepare('ALTER TABLE paws_brew_orders ADD COLUMN delivery_distance_km REAL').run();}catch(error){if(!String(error).toLowerCase().includes('duplicate column'))throw error;}
-   const subtotal=items.reduce((sum,x)=>sum+x.price*x.quantity,0),deliveryFee=fixedFees[expectedZone],total=subtotal+deliveryFee;
+   const subtotal=items.reduce((sum,x)=>sum+x.price*x.quantity,0),deliveryFee=hasDistance?fixedFees[expectedZone]:0,total=subtotal+deliveryFee;
    const id=uuid(),orderReference='PB-'+Date.now().toString(36).toUpperCase(),createdAt=stamp();
-   const paymentStatus=expectedZone==='beyond_4km'?'awaiting_delivery_fee':'awaiting_payment';
+   const paymentStatus=!hasDistance||expectedZone==='beyond_4km'?'awaiting_delivery_fee':'awaiting_payment';
    await env.DB.prepare('INSERT INTO paws_brew_orders (id,order_reference,name,phone,method,address,notes,items_json,subtotal,delivery_fee,total,status,payment_method,payment_status,gcash_reference_number,created_at,delivery_zone,delivery_distance_km) VALUES (?,?,?,?,?,?,?,?,?,?,?,\'pending_confirmation\',\'Manual QR\',?,?,?, ?,?)').bind(id,orderReference,name,phone,methodChoice,address,notes,JSON.stringify(items),subtotal,deliveryFee,total,paymentStatus,'',createdAt,expectedZone,distanceKm).run();
    scheduleStaffNotification(ctx,env,{title:'New Paws & Brew order',body:name+' · '+methodChoice+' · '+orderReference,data:{url:'/staff',type:'order'}});
-   return json({ok:true,orderId:id,orderReference,total,deliveryFee,deliveryZone:expectedZone,deliveryDistanceKm:distanceKm,status:'pending_confirmation',paymentStatus},201);
+   return json({ok:true,orderId:id,orderReference,total,deliveryFee,deliveryZone:expectedZone,deliveryDistanceKm:distanceKm,status:'pending_confirmation',paymentStatus,manualQuoteRequired:!hasDistance},201);
   }
   const payMatch=path.match(/^\/api\/orders\/([^/]+)\/payment-reference$/);
   if(payMatch&&method==='POST'){
