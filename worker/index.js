@@ -224,7 +224,25 @@ export default {
      if(photon.ok){const data=await photon.json();const feature=data?.features?.find(item=>String(item?.properties?.country||'').toLowerCase().includes('philippines'))||data?.features?.[0];if(feature?.geometry?.coordinates?.length>=2)destination={lon:feature.geometry.coordinates[0],lat:feature.geometry.coordinates[1]};}
     }catch(error){console.error('Photon lookup failed',error);}
    }
-   if(!destination)return fail('We could not locate that address. Please include the barangay, subdivision, street, and a nearby landmark, or contact us for a manual delivery quote.',422);
+   let usedLandmarkFallback=false;
+   if(!destination){
+    const fallbackQueries=[
+     'New Bilibid Prison, Poblacion, Muntinlupa City, Philippines',
+     'Vicar Village, NBP Reservation, Poblacion, Muntinlupa City, Philippines'
+    ];
+    for(const fallbackQuery of fallbackQueries){
+     const fallbackEncoded=encodeURIComponent(fallbackQuery);
+     try{
+      const geo=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=2&countrycodes=ph&q='+fallbackEncoded,{headers:{'User-Agent':'PawsAndBrewDelivery/1.0 (customer delivery distance lookup)','Accept':'application/json'},signal:AbortSignal.timeout(10000)});
+      if(geo.ok){const matches=await geo.json();if(Array.isArray(matches)&&matches.length){destination=matches[0];usedLandmarkFallback=true;break;}}
+     }catch(error){console.error('Nominatim landmark lookup failed',error);}
+     try{
+      const photon=await fetch('https://photon.komoot.io/api/?limit=5&q='+fallbackEncoded,{headers:{'Accept':'application/json'},signal:AbortSignal.timeout(10000)});
+      if(photon.ok){const data=await photon.json();const feature=data?.features?.find(item=>String(item?.properties?.country||'').toLowerCase().includes('philippines'))||data?.features?.[0];if(feature?.geometry?.coordinates?.length>=2){destination={lon:feature.geometry.coordinates[0],lat:feature.geometry.coordinates[1]};usedLandmarkFallback=true;break;}}
+     }catch(error){console.error('Photon landmark lookup failed',error);}
+    }
+   }
+   if(!destination)return fail('We could not locate that address or the New Bilibid Prison landmark. Please contact us for a manual delivery quote.',422);
    try{
     const route=await fetch('https://router.project-osrm.org/route/v1/driving/121.054880,14.374373;'+destination.lon+','+destination.lat+'?overview=false&steps=false',{signal:AbortSignal.timeout(15000)});
     if(!route.ok)return fail('The driving-route service is temporarily unavailable. Please try again later.',502);
@@ -236,7 +254,7 @@ export default {
     else if(km>3){zone='from_3_1_to_4km';fee=95;}
     else if(km>2){zone='from_2_1_to_3km';fee=85;}
     else if(km>1){zone='from_1_2_to_2km';fee=75;}
-    return json({ok:true,distanceKm:km,deliveryFee:fee,deliveryZone:zone});
+    return json({ok:true,distanceKm:km,deliveryFee:fee,deliveryZone:zone,usedLandmarkFallback,quoteNote:usedLandmarkFallback?'Estimate to New Bilibid Prison landmark; not the exact delivery address.':'Route estimate to the located delivery address.'});
    }catch(error){console.error('OSRM route lookup failed',error);return fail('The driving-route service could not be reached. Please try again later.',502);}
   }
   if(path==='/api/orders'&&method==='POST'){
