@@ -562,7 +562,7 @@ function App() {
             <Truck />
             <div>
               <b>Delivery arrangements</b>
-              <p>Delivery fees are based on distance from Camella Milan: up to 1 km · Free; 1.1–2 km · ₱75; 2.1–3 km · ₱85; 3.1–4 km · ₱95. Beyond 4 km · third-party delivery via Lalamove or Grab (quoted separately). We’ll confirm your exact delivery fee and total before payment.</p>
+              <p>Every order is freshly prepared from our kitchen and delivered with care. Our team will check your delivery location and confirm the delivery fee and final total with you before payment.</p>
             </div>
           </div>
           <div className="visit-card">
