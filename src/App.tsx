@@ -637,7 +637,7 @@ function App() {
                         <>
                           <label>Complete delivery address<input required value={orderForm.address} onChange={e => { setOrderForm({ ...orderForm, address: e.target.value }); resetDeliveryQuote(); }} placeholder="House number, street, subdivision, barangay, landmark" /></label>
                           <button className="distance-check-btn" type="button" onClick={calculateDeliveryFee} disabled={distanceBusy || !orderForm.address.trim()}>{distanceBusy ? 'Calculating road distance…' : 'Calculate delivery fee'}</button>
-                          {distanceError && <p className="form-error">{distanceError}</p>}
+                          {distanceError && <><p className="form-error">{distanceError}</p><p className="delivery-quote">Our staff will calculate your delivery fee manually and confirm it with you. You can submit your order request now; payment will only be requested after the delivery fee and final total are confirmed.</p></>}
                           {deliveryDistanceKm !== null && <div className="delivery-distance-result"><b>Estimated driving distance: {deliveryDistanceKm.toFixed(2)} km</b>{deliveryDistanceKm > 4 ? <span>Beyond 4 km — delivery through Lalamove or Grab. The third-party rider fee will be quoted separately by our team.</span> : <span>Estimated delivery fee: {deliveryFeeQuote === 0 ? 'FREE' : '₱' + deliveryFeeQuote}</span>}<small>{deliveryQuoteNote || 'Based on the road route found for your address. Please check that the address details are correct.'}</small></div>}
                         </>
                       )}
