@@ -338,7 +338,7 @@ function App() {
     setDistanceError('');
     resetDeliveryQuote();
     try {
-      const query = encodeURIComponent(address + ', San Pedro, Laguna, Philippines');
+      const query = encodeURIComponent(address + ', Philippines');
       const geoResponse = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ph&q=' + query);
       if (!geoResponse.ok) throw new Error('Address lookup is temporarily unavailable. Please try again.');
       const matches = await geoResponse.json();
