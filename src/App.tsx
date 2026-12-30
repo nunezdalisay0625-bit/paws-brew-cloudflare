@@ -404,7 +404,7 @@ function App() {
         throw new Error('The saved order did not return its payment details. Please contact Paws & Brew before submitting again.');
       }
       setOrderReference(savedOrderReference);
-      setOrderConfirmation({ orderReference: savedOrderReference, name: orderForm.name, phone: orderForm.phone, method: orderForm.method, address: orderForm.address, notes: orderForm.notes, items: cart.map(item => ({ ...item })), subtotal });
+      setOrderConfirmation({ orderReference: savedOrderReference, name: orderForm.name, phone: orderForm.phone, method: orderForm.method, address: completeAddress, notes: orderForm.notes, items: cart.map(item => ({ ...item })), subtotal });
       setOrderSubmitted(true);
       setCart([]);
     } catch (error) {
