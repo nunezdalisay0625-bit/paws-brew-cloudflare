@@ -309,6 +309,7 @@ function App() {
     streetAddress: '',
     barangay: '',
     city: '',
+    landmark: '',
     notes: '',
   });
   const categories = useMemo(
@@ -390,6 +391,7 @@ function App() {
       const response = await api.post('/api/orders', {
         ...orderForm,
         address: completeAddress,
+        notes: [orderForm.notes.trim(), orderForm.landmark.trim() ? 'Nearest landmark: ' + orderForm.landmark.trim() : ''].filter(Boolean).join('\n'),
         items: cart.map(item => ({ name: item.name, price: item.price, quantity: item.quantity })),
         subtotal,
         deliveryFee,
@@ -404,7 +406,7 @@ function App() {
         throw new Error('The saved order did not return its payment details. Please contact Paws & Brew before submitting again.');
       }
       setOrderReference(savedOrderReference);
-      setOrderConfirmation({ orderReference: savedOrderReference, name: orderForm.name, phone: orderForm.phone, method: orderForm.method, address: completeAddress, notes: orderForm.notes, items: cart.map(item => ({ ...item })), subtotal });
+      setOrderConfirmation({ orderReference: savedOrderReference, name: orderForm.name, phone: orderForm.phone, method: orderForm.method, address: completeAddress, notes: [orderForm.notes.trim(), orderForm.landmark.trim() ? 'Nearest landmark: ' + orderForm.landmark.trim() : ''].filter(Boolean).join('\n'), items: cart.map(item => ({ ...item })), subtotal });
       setOrderSubmitted(true);
       setCart([]);
     } catch (error) {
@@ -636,15 +638,16 @@ function App() {
                       <label>Mobile number<input required type="tel" value={orderForm.phone} onChange={e => setOrderForm({ ...orderForm, phone: e.target.value })} placeholder="09XX XXX XXXX" /></label>
                       <div className="delivery-only-note">
                         <Truck size={19} />
-                        <span><b>Delivery only</b><small>Pickup is not available. We’ll confirm your delivery charge with you before payment.</small></span>
+                        <span><b>Delivery only</b><small>We deliver your order straight from our kitchen. Pickup is not available. Our team will confirm your delivery fee and final total with you before payment.</small></span>
                       </div>
                       {orderForm.method === 'Delivery' && (
                         <>
                           <div className="delivery-address-fields">
-                            <p className="delivery-address-instruction">Enter all three address details so we can find the correct location and calculate your delivery fee.</p>
+                            <p className="delivery-address-instruction">Please enter all delivery information below.</p>
                             <label>House number, street and subdivision<input required value={orderForm.streetAddress} onChange={e => { setOrderForm({ ...orderForm, streetAddress: e.target.value }); resetDeliveryQuote(); }} placeholder="e.g. Block 1 Lot 8, Sienna St., Camella Milan" /></label>
                             <label>Barangay<input required value={orderForm.barangay} onChange={e => { setOrderForm({ ...orderForm, barangay: e.target.value }); resetDeliveryQuote(); }} placeholder="Enter barangay" /></label>
                             <label>City or municipality<input required value={orderForm.city} onChange={e => { setOrderForm({ ...orderForm, city: e.target.value }); resetDeliveryQuote(); }} placeholder="e.g. San Pedro" /></label>
+                            <label>Nearest landmark (optional)<input value={orderForm.landmark} onChange={e => setOrderForm({ ...orderForm, landmark: e.target.value })} placeholder="e.g. Near school, church or main gate" /></label>
                           </div>
                           <button className="distance-check-btn" type="button" onClick={calculateDeliveryFee} disabled={distanceBusy || !orderForm.streetAddress.trim() || !orderForm.barangay.trim() || !orderForm.city.trim()}>{distanceBusy ? 'Calculating road distance…' : 'Calculate delivery fee'}</button>
                           {distanceError && <p className="delivery-quote delivery-manual-alert">We were unable to automatically calculate the delivery fee for this address. You can try again or submit your order request. Our staff will manually calculate the delivery fee and confirm it with you before payment.</p>}
