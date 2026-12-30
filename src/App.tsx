@@ -339,11 +339,26 @@ function App() {
     resetDeliveryQuote();
     try {
       const query = encodeURIComponent(address + ', Philippines');
-      const geoResponse = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ph&q=' + query);
-      if (!geoResponse.ok) throw new Error('Address lookup is temporarily unavailable. Please try again.');
-      const matches = await geoResponse.json();
-      if (!Array.isArray(matches) || !matches.length) throw new Error('We could not locate that address. Add your subdivision, barangay, street, and a nearby landmark.');
-      const destination = matches[0];
+      let destination: any = null;
+      const geoResponse = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=ph&q=' + query);
+      if (geoResponse.ok) {
+        const matches = await geoResponse.json();
+        if (Array.isArray(matches) && matches.length) destination = matches[0];
+      }
+      if (!destination) {
+        const photonResponse = await fetch('https://photon.komoot.io/api/?limit=5&q=' + query);
+        if (photonResponse.ok) {
+          const photonData = await photonResponse.json();
+          const feature = photonData?.features?.find((item: any) => {
+            const country = String(item?.properties?.country ?? '').toLowerCase();
+            return country.includes('philippines');
+          }) ?? photonData?.features?.[0];
+          if (feature?.geometry?.coordinates?.length >= 2) {
+            destination = { lon: feature.geometry.coordinates[0], lat: feature.geometry.coordinates[1] };
+          }
+        }
+      }
+      if (!destination) throw new Error('We could not locate that address using either map search. Please add the barangay, subdivision, street, and a nearby landmark, or message us for a manual delivery quote.');
       const routeUrl = 'https://router.project-osrm.org/route/v1/driving/121.0548594,14.3743124;' + destination.lon + ',' + destination.lat + '?overview=false&steps=false';
       const routeResponse = await fetch(routeUrl);
       if (!routeResponse.ok) throw new Error('Road-distance service is temporarily unavailable. Please try again.');
