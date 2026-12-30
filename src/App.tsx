@@ -290,6 +290,11 @@ function App() {
   const [orderSubmitted, setOrderSubmitted] = useState(false);
   const [orderError, setOrderError] = useState('');
   const [orderReference, setOrderReference] = useState('');
+  const [distanceBusy, setDistanceBusy] = useState(false);
+  const [distanceError, setDistanceError] = useState('');
+  const [deliveryDistanceKm, setDeliveryDistanceKm] = useState<number | null>(null);
+  const [deliveryFeeQuote, setDeliveryFeeQuote] = useState<number | null>(null);
+  const [deliveryZone, setDeliveryZone] = useState('');
   const [orderConfirmation, setOrderConfirmation] = useState<{
     orderReference: string; name: string; phone: string; method: string;
     address: string; notes: string; items: { name: string; price: number; quantity: number }[];
@@ -313,8 +318,54 @@ function App() {
 
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
   const subtotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
-  const deliveryFee = 0;
-  const orderTotal = subtotal;
+  const deliveryFee = deliveryFeeQuote ?? 0;
+  const orderTotal = subtotal + deliveryFee;
+
+  function resetDeliveryQuote() {
+    setDeliveryDistanceKm(null);
+    setDeliveryFeeQuote(null);
+    setDeliveryZone('');
+    setDistanceError('');
+  }
+
+  async function calculateDeliveryFee() {
+    const address = orderForm.address.trim();
+    if (address.length < 8) {
+      setDistanceError('Please enter a complete delivery address first.');
+      return;
+    }
+    setDistanceBusy(true);
+    setDistanceError('');
+    resetDeliveryQuote();
+    try {
+      const query = encodeURIComponent(address + ', San Pedro, Laguna, Philippines');
+      const geoResponse = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ph&q=' + query);
+      if (!geoResponse.ok) throw new Error('Address lookup is temporarily unavailable. Please try again.');
+      const matches = await geoResponse.json();
+      if (!Array.isArray(matches) || !matches.length) throw new Error('We could not locate that address. Add your subdivision, barangay, street, and a nearby landmark.');
+      const destination = matches[0];
+      const routeUrl = 'https://router.project-osrm.org/route/v1/driving/121.0548594,14.3743124;' + destination.lon + ',' + destination.lat + '?overview=false&steps=false';
+      const routeResponse = await fetch(routeUrl);
+      if (!routeResponse.ok) throw new Error('Road-distance service is temporarily unavailable. Please try again.');
+      const routeData = await routeResponse.json();
+      const meters = Number(routeData?.routes?.[0]?.distance);
+      if (!Number.isFinite(meters) || meters <= 0) throw new Error('We could not calculate a driving route to that address. Please check the address or message us.');
+      const km = meters / 1000;
+      let fee = 0;
+      let zone = 'within_1km';
+      if (km > 4) { zone = 'beyond_4km'; fee = 0; }
+      else if (km > 3) { zone = 'from_3_1_to_4km'; fee = 95; }
+      else if (km > 2) { zone = 'from_2_1_to_3km'; fee = 85; }
+      else if (km > 1) { zone = 'from_1_2_to_2km'; fee = 75; }
+      setDeliveryDistanceKm(km);
+      setDeliveryFeeQuote(fee);
+      setDeliveryZone(zone);
+    } catch (error) {
+      setDistanceError(error instanceof Error ? error.message : 'Could not calculate the delivery distance.');
+    } finally {
+      setDistanceBusy(false);
+    }
+  }
 
   function addToCart(name: string, price: number) {
     setCart(current => {
@@ -345,6 +396,9 @@ function App() {
         subtotal,
         deliveryFee,
         total: orderTotal,
+        deliveryDistanceKm,
+        deliveryZone,
+        deliveryFee,
       });
       const savedOrderId = String(response.data?.orderId ?? '');
       const savedOrderReference = String(response.data?.orderReference ?? '');
@@ -556,7 +610,7 @@ function App() {
               <>
                 <span className="eyebrow dark"><ShoppingCart size={15} /> PAWS & BREW ONLINE ORDERING</span>
                 <h2 id="order-title">Your order</h2>
-                <p className="modal-sub">Add items from the menu and submit your delivery request. Our team will confirm availability, the delivery charge, and your final total with you.</p>
+                <p className="modal-sub">Add items, enter your complete delivery address, and calculate the road distance to see the delivery fee before submitting.</p>
                 {cart.length === 0 ? (
                   <div className="empty-cart">
                     <ShoppingCart size={32} />
@@ -588,19 +642,23 @@ function App() {
                       </div>
                       {orderForm.method === 'Delivery' && (
                         <>
-                          <label>Complete delivery address<input required value={orderForm.address} onChange={e => setOrderForm({ ...orderForm, address: e.target.value })} placeholder="House number, street, subdivision, barangay, landmark" /></label>
-                          <p className="delivery-quote">Please provide your complete address. Delivery fees are based on distance from Camella Milan: up to 1 km is free; 1.1–2 km is ₱75; 2.1–3 km is ₱85; 3.1–4 km is ₱95; beyond 4 km requires third-party delivery through Lalamove or Grab, with the rider fee quoted separately. We’ll confirm your fee before payment.</p>
+                          <label>Complete delivery address<input required value={orderForm.address} onChange={e => { setOrderForm({ ...orderForm, address: e.target.value }); resetDeliveryQuote(); }} placeholder="House number, street, subdivision, barangay, landmark" /></label>
+                          <button className="distance-check-btn" type="button" onClick={calculateDeliveryFee} disabled={distanceBusy || !orderForm.address.trim()}>{distanceBusy ? 'Calculating road distance…' : 'Calculate delivery fee'}</button>
+                          {distanceError && <p className="form-error">{distanceError}</p>}
+                          {deliveryDistanceKm !== null && <div className="delivery-distance-result"><b>Estimated driving distance: {deliveryDistanceKm.toFixed(2)} km</b>{deliveryDistanceKm > 4 ? <span>Beyond 4 km — delivery through Lalamove or Grab. The third-party rider fee will be quoted separately by our team.</span> : <span>Estimated delivery fee: {deliveryFeeQuote === 0 ? 'FREE' : '₱' + deliveryFeeQuote}</span>}<small>Based on the road route found for your address. Please check that the address details are correct.</small></div>}
+                          <p className="delivery-quote">Road distance is measured from Paws & Brew using OpenStreetMap address lookup and driving routes. Up to 1 km · Free; over 1–2 km · ₱75; over 2–3 km · ₱85; over 3–4 km · ₱95. Beyond 4 km · Lalamove or Grab, quoted separately.</p>
                         </>
                       )}
                       <label>Order notes (optional)<textarea rows={2} value={orderForm.notes} onChange={e => setOrderForm({ ...orderForm, notes: e.target.value })} placeholder="Special instructions or preferences" /></label>
                       <div className="order-totals">
                         <div><span>Subtotal</span><b>₱{subtotal}</b></div>
-                        <div><span>Delivery fee</span><b>{orderForm.method === 'Delivery' ? 'To be confirmed' : '₱0'}</b></div>
-                        <div className="grand-total"><span>Subtotal before delivery</span><b>₱{orderTotal}</b></div>
+                        <div><span>Road distance</span><b>{deliveryDistanceKm === null ? 'Calculate first' : deliveryDistanceKm.toFixed(2) + ' km'}</b></div>
+                        <div><span>Delivery fee</span><b>{deliveryDistanceKm === null ? 'Not calculated' : deliveryDistanceKm > 4 ? 'Third-party quote' : deliveryFeeQuote === 0 ? 'FREE' : '₱' + deliveryFeeQuote}</b></div>
+                        <div className="grand-total"><span>{deliveryDistanceKm !== null && deliveryDistanceKm > 4 ? 'Subtotal (rider fee separate)' : 'Estimated total'}</span><b>₱{orderTotal}</b></div>
                       </div>
                       <p className="confirmation-note">This is an order request, not a confirmed order. Our team will check availability and your delivery distance, confirm the delivery charge and final total, then send the GCash QR code. Please pay only after the final amount is confirmed.</p>
                       {orderError && <p className="form-error">{orderError} <a href={FACEBOOK} target="_blank" rel="noreferrer">Message us</a></p>}
-                      <button className="primary-btn submit-btn" disabled={orderSending}>{orderSending ? 'Submitting order…' : 'Submit order request'} <ArrowRight size={18} /></button>
+                      <button className="primary-btn submit-btn" disabled={orderSending || deliveryDistanceKm === null}>{orderSending ? 'Submitting order…' : 'Submit order request'} <ArrowRight size={18} /></button>
                     </form>
                   </>
                 )}
@@ -611,7 +669,7 @@ function App() {
                 <h2>Your order number is ready!</h2>
                 <p>Thank you, {orderConfirmation?.name || orderForm.name}. Your order request has been received.</p>
                 <div className="order-reference-card"><span>YOUR ORDER NUMBER</span><strong>{orderConfirmation?.orderReference || orderReference}</strong></div>
-                <p className="confirmation-note">Your order is not yet confirmed. Tap below to message us. Our team will confirm item availability, your delivery charge, and the final amount to pay. We’ll send the GCash QR code once the total is agreed.</p>
+                <p className="confirmation-note">Your order is not yet confirmed. Tap below to message us. Our team will confirm item availability and the delivery arrangements. We’ll send the GCash QR code once the final amount is confirmed.</p>
                 <a className="primary-btn messenger-order-btn" href={FACEBOOK} target="_blank" rel="noreferrer"><MessageCircle size={18} /> Message us to confirm delivery fee & total</a>
                 <button className="text-btn" onClick={() => setOrderOpen(false)}>Close</button>
               </div>
