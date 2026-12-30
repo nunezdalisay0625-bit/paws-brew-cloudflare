@@ -306,6 +306,9 @@ function App() {
     phone: '',
     method: 'Delivery',
     address: '',
+    streetAddress: '',
+    barangay: '',
+    city: '',
     notes: '',
   });
   const categories = useMemo(
@@ -331,8 +334,8 @@ function App() {
   }
 
   async function calculateDeliveryFee() {
-    const address = orderForm.address.trim();
-    if (address.length < 8) {
+    const address = [orderForm.streetAddress, orderForm.barangay, orderForm.city, 'Laguna', 'Philippines'].map(value => String(value || '').trim()).filter(Boolean).join(', ');
+    if (!orderForm.streetAddress.trim() || !orderForm.barangay.trim() || !orderForm.city.trim()) {
       setDistanceError('Please enter a complete delivery address first.');
       return;
     }
@@ -383,8 +386,10 @@ function App() {
     setOrderError('');
     try {
       const manualQuoteNeeded = orderForm.method === 'Delivery' && deliveryDistanceKm === null;
+      const completeAddress = [orderForm.streetAddress, orderForm.barangay, orderForm.city, 'Laguna', 'Philippines'].map(value => String(value || '').trim()).filter(Boolean).join(', ');
       const response = await api.post('/api/orders', {
         ...orderForm,
+        address: completeAddress,
         items: cart.map(item => ({ name: item.name, price: item.price, quantity: item.quantity })),
         subtotal,
         deliveryFee,
@@ -635,8 +640,13 @@ function App() {
                       </div>
                       {orderForm.method === 'Delivery' && (
                         <>
-                          <label>Complete delivery address<input required value={orderForm.address} onChange={e => { setOrderForm({ ...orderForm, address: e.target.value }); resetDeliveryQuote(); }} placeholder="House number, street, subdivision, barangay, landmark" /></label>
-                          <button className="distance-check-btn" type="button" onClick={calculateDeliveryFee} disabled={distanceBusy || !orderForm.address.trim()}>{distanceBusy ? 'Calculating road distance…' : 'Calculate delivery fee'}</button>
+                          <div className="delivery-address-fields">
+                            <p className="delivery-address-instruction">Enter all three address details so we can find the correct location and calculate your delivery fee.</p>
+                            <label>House number, street and subdivision<input required value={orderForm.streetAddress} onChange={e => { setOrderForm({ ...orderForm, streetAddress: e.target.value }); resetDeliveryQuote(); }} placeholder="e.g. Block 1 Lot 8, Sienna St., Camella Milan" /></label>
+                            <label>Barangay<input required value={orderForm.barangay} onChange={e => { setOrderForm({ ...orderForm, barangay: e.target.value }); resetDeliveryQuote(); }} placeholder="Enter barangay" /></label>
+                            <label>City or municipality<input required value={orderForm.city} onChange={e => { setOrderForm({ ...orderForm, city: e.target.value }); resetDeliveryQuote(); }} placeholder="e.g. San Pedro" /></label>
+                          </div>
+                          <button className="distance-check-btn" type="button" onClick={calculateDeliveryFee} disabled={distanceBusy || !orderForm.streetAddress.trim() || !orderForm.barangay.trim() || !orderForm.city.trim()}>{distanceBusy ? 'Calculating road distance…' : 'Calculate delivery fee'}</button>
                           {distanceError && <p className="delivery-quote delivery-manual-alert">We were unable to automatically calculate the delivery fee for this address. You can try again or submit your order request. Our staff will manually calculate the delivery fee and confirm it with you before payment.</p>}
                           {deliveryDistanceKm !== null && <div className="delivery-distance-result"><b>Estimated driving distance: {deliveryDistanceKm.toFixed(2)} km</b>{deliveryDistanceKm > 4 ? <span>Beyond 4 km — delivery through Lalamove or Grab. The third-party rider fee will be quoted separately by our team.</span> : <span>Estimated delivery fee: {deliveryFeeQuote === 0 ? 'FREE' : '₱' + deliveryFeeQuote}</span>}<small>{deliveryQuoteNote || 'Based on the road route found for your address. Please check that the address details are correct.'}</small></div>}
                         </>
