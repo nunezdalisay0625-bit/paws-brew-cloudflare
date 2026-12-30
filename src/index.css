@@ -513,3 +513,9 @@ footer small { color: #c9b9a4; margin-top: 12px; }
 .welcome-shell h1{display:flex;flex-direction:column;align-items:center;gap:2px;margin:16px 0 18px;font-size:clamp(28px,7vw,42px);line-height:1.12;text-align:center}
 .welcome-shell h1 em{display:block;white-space:nowrap;font-size:.98em;letter-spacing:-.035em}
 .welcome-logo{display:block;width:112px;height:112px;object-fit:contain;margin:0 auto 16px}
+
+.distance-check-btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:10px;padding:12px 15px;background:#087d79;color:#fff;font-weight:800}
+.distance-check-btn:disabled{opacity:.55;cursor:wait}
+.delivery-distance-result{display:grid;gap:6px;padding:13px 14px;border:1px solid #cfe3d3;border-radius:12px;background:#edf6ee;color:#245b40;font-size:13px;line-height:1.5}
+.delivery-distance-result span{font-weight:700}
+.delivery-distance-result small{color:#607c68;font-size:11px}
