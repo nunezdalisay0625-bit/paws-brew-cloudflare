@@ -226,7 +226,7 @@ export default {
    }
    if(!destination)return fail('We could not locate that address. Please include the barangay, subdivision, street, and a nearby landmark, or contact us for a manual delivery quote.',422);
    try{
-    const route=await fetch('https://router.project-osrm.org/route/v1/driving/121.0548594,14.3743124;'+destination.lon+','+destination.lat+'?overview=false&steps=false',{signal:AbortSignal.timeout(15000)});
+    const route=await fetch('https://router.project-osrm.org/route/v1/driving/121.054880,14.374373;'+destination.lon+','+destination.lat+'?overview=false&steps=false',{signal:AbortSignal.timeout(15000)});
     if(!route.ok)return fail('The driving-route service is temporarily unavailable. Please try again later.',502);
     const data=await route.json(),meters=Number(data?.routes?.[0]?.distance);
     if(!Number.isFinite(meters)||meters<=0)return fail('We could not calculate a driving route to that address. Please contact us for a manual quote.',422);
