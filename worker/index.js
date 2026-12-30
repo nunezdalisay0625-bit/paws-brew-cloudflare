@@ -211,51 +211,53 @@ export default {
 
    if(path==='/api/delivery/quote'&&method==='POST'){
    const input=await body(request)||{},address=String(input.address||'').trim();
-   if(address.length<8||address.length>500)return fail('Please enter a complete delivery address.',400);
-   const query=encodeURIComponent(address+', Philippines');
-   let destination=null;
+   if(address.length<8||address.length>500)return fail('Please enter a complete delivery address, including barangay and city or municipality.',400);
+   // Search both public OpenStreetMap-based geocoders. Bias the query toward the Philippines
+   // while allowing customers to enter addresses in nearby cities and municipalities.
+   const query=address+', Philippines';
+   let destination=null,geocoderUsed='';
    try{
-    const geo=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=ph&q='+query,{headers:{'User-Agent':'PawsAndBrewDelivery/1.0 (customer delivery distance lookup)','Accept':'application/json'},signal:AbortSignal.timeout(12000)});
-    if(geo.ok){const matches=await geo.json();if(Array.isArray(matches)&&matches.length)destination=matches[0];}
-   }catch(error){console.error('Nominatim lookup failed',error);}
+    const photon=await fetch('https://photon.komoot.io/api/?limit=10&lang=en&q='+encodeURIComponent(query),{headers:{'Accept':'application/json'},signal:AbortSignal.timeout(12000)});
+    if(photon.ok){
+     const data=await photon.json();
+     const features=Array.isArray(data?.features)?data.features:[];
+     const feature=features.find(item=>String(item?.properties?.country||'').toLowerCase().includes('philippines'));
+     if(feature?.geometry?.coordinates?.length>=2){destination={lon:Number(feature.geometry.coordinates[0]),lat:Number(feature.geometry.coordinates[1])};geocoderUsed='Photon';}
+    }
+   }catch(error){console.error('Photon address lookup failed',error);}
    if(!destination){
     try{
-     const photon=await fetch('https://photon.komoot.io/api/?limit=5&q='+query,{headers:{'Accept':'application/json'},signal:AbortSignal.timeout(12000)});
-     if(photon.ok){const data=await photon.json();const feature=data?.features?.find(item=>String(item?.properties?.country||'').toLowerCase().includes('philippines'))||data?.features?.[0];if(feature?.geometry?.coordinates?.length>=2)destination={lon:feature.geometry.coordinates[0],lat:feature.geometry.coordinates[1]};}
-    }catch(error){console.error('Photon lookup failed',error);}
+     const geo=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&countrycodes=ph&addressdetails=1&q='+encodeURIComponent(query),{headers:{'User-Agent':'PawsAndBrewDelivery/1.1 (customer delivery distance lookup)','Accept':'application/json'},signal:AbortSignal.timeout(12000)});
+     if(geo.ok){
+      const matches=await geo.json();
+      const match=Array.isArray(matches)?matches.find(item=>Number.isFinite(Number(item?.lon))&&Number.isFinite(Number(item?.lat))):null;
+      if(match){destination={lon:Number(match.lon),lat:Number(match.lat)};geocoderUsed='Nominatim';}
+     }
+    }catch(error){console.error('Nominatim address lookup failed',error);}
    }
-   let usedLandmarkFallback=false;
-   if(!destination){
-    const fallbackQueries=[
-     'New Bilibid Prison, Poblacion, Muntinlupa City, Philippines',
-     'Vicar Village, NBP Reservation, Poblacion, Muntinlupa City, Philippines'
-    ];
-    for(const fallbackQuery of fallbackQueries){
-     const fallbackEncoded=encodeURIComponent(fallbackQuery);
-     try{
-      const geo=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=2&countrycodes=ph&q='+fallbackEncoded,{headers:{'User-Agent':'PawsAndBrewDelivery/1.0 (customer delivery distance lookup)','Accept':'application/json'},signal:AbortSignal.timeout(10000)});
-      if(geo.ok){const matches=await geo.json();if(Array.isArray(matches)&&matches.length){destination=matches[0];usedLandmarkFallback=true;break;}}
-     }catch(error){console.error('Nominatim landmark lookup failed',error);}
-     try{
-      const photon=await fetch('https://photon.komoot.io/api/?limit=5&q='+fallbackEncoded,{headers:{'Accept':'application/json'},signal:AbortSignal.timeout(10000)});
-      if(photon.ok){const data=await photon.json();const feature=data?.features?.find(item=>String(item?.properties?.country||'').toLowerCase().includes('philippines'))||data?.features?.[0];if(feature?.geometry?.coordinates?.length>=2){destination={lon:feature.geometry.coordinates[0],lat:feature.geometry.coordinates[1]};usedLandmarkFallback=true;break;}}
-     }catch(error){console.error('Photon landmark lookup failed',error);}
-    }
+   if(!destination)return fail('We could not find this address on the map. Please include the barangay and city or municipality, then try again.',422);
+   const coordinates='121.054880,14.374373;'+destination.lon+','+destination.lat;
+   const routeUrls=[
+    'https://router.project-osrm.org/route/v1/driving/'+coordinates+'?overview=false&steps=false',
+    'https://routing.openstreetmap.de/routed-car/route/v1/driving/'+coordinates+'?overview=false&steps=false'
+   ];
+   let meters=null,routeService='';
+   for(const routeUrl of routeUrls){
+    try{
+     const route=await fetch(routeUrl,{headers:{'Accept':'application/json'},signal:AbortSignal.timeout(15000)});
+     if(!route.ok)continue;
+     const data=await route.json(),candidate=Number(data?.routes?.[0]?.distance);
+     if(Number.isFinite(candidate)&&candidate>0){meters=candidate;routeService=routeUrl.includes('routing.openstreetmap.de')?'OpenStreetMap routing':'OSRM';break;}
+    }catch(error){console.error('Driving route lookup failed',error);}
    }
-   if(!destination)return fail('We could not locate that address or the New Bilibid Prison landmark. Please contact us for a manual delivery quote.',422);
-   try{
-    const route=await fetch('https://router.project-osrm.org/route/v1/driving/121.054880,14.374373;'+destination.lon+','+destination.lat+'?overview=false&steps=false',{signal:AbortSignal.timeout(15000)});
-    if(!route.ok)return fail('The driving-route service is temporarily unavailable. Please try again later.',502);
-    const data=await route.json(),meters=Number(data?.routes?.[0]?.distance);
-    if(!Number.isFinite(meters)||meters<=0)return fail('We could not calculate a driving route to that address. Please contact us for a manual quote.',422);
-    const km=meters/1000;
-    let fee=0,zone='within_1km';
-    if(km>4){zone='beyond_4km';}
-    else if(km>3){zone='from_3_1_to_4km';fee=95;}
-    else if(km>2){zone='from_2_1_to_3km';fee=85;}
-    else if(km>1){zone='from_1_2_to_2km';fee=75;}
-    return json({ok:true,distanceKm:km,deliveryFee:fee,deliveryZone:zone,usedLandmarkFallback,quoteNote:usedLandmarkFallback?'Estimate to New Bilibid Prison landmark; not the exact delivery address.':'Route estimate to the located delivery address.'});
-   }catch(error){console.error('OSRM route lookup failed',error);return fail('The driving-route service could not be reached. Please try again later.',502);}
+   if(meters===null)return fail('We found the address, but the driving-route services are temporarily unavailable. Please try again shortly.',502);
+   const km=meters/1000;
+   let fee=0,zone='within_1km';
+   if(km>4){zone='beyond_4km';}
+   else if(km>3){zone='from_3_1_to_4km';fee=95;}
+   else if(km>2){zone='from_2_1_to_3km';fee=85;}
+   else if(km>1){zone='from_1_2_to_2km';fee=75;}
+   return json({ok:true,distanceKm:km,deliveryFee:fee,deliveryZone:zone,geocoder:geocoderUsed,routeService,quoteNote:'Road-route estimate to the matched map location. Please make sure the address, barangay, and city or municipality are correct.'});
   }
   if(path==='/api/orders'&&method==='POST'){
    if(!env.DB)return fail('Online ordering is temporarily unavailable because the Pages D1 database binding DB is not configured.',503);
