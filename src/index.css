@@ -533,3 +533,11 @@ footer small { color: #c9b9a4; margin-top: 12px; }
   background: #fff0ed;
   border: 1px solid #e9aaa2;
 }
+
+
+/* Delivery checkout readability and landmark field */
+.delivery-only-note > span { display: block; min-width: 0; }
+.delivery-only-note > span > b { display: block; margin-bottom: 4px; }
+.delivery-only-note > span > small { display: block; line-height: 1.5; }
+.delivery-address-instruction { margin: 0 0 10px; }
+.delivery-address-fields { display: grid; gap: 12px; }
