@@ -212,45 +212,71 @@ export default {
    if(path==='/api/delivery/quote'&&method==='POST'){
    const input=await body(request)||{},address=String(input.address||'').trim();
    if(address.length<8||address.length>500)return fail('Please enter a complete delivery address, including barangay and city or municipality.',400);
-   // Search both public OpenStreetMap-based geocoders. Bias the query toward the Philippines
-   // while allowing customers to enter addresses in nearby cities and municipalities.
+   const apiKey=env.GOOGLE_MAPS_API_KEY;
    const query=address+', Philippines';
    let destination=null,geocoderUsed='';
-   try{
-    const photon=await fetch('https://photon.komoot.io/api/?limit=10&lang=en&q='+encodeURIComponent(query),{headers:{'Accept':'application/json'},signal:AbortSignal.timeout(12000)});
-    if(photon.ok){
-     const data=await photon.json();
-     const features=Array.isArray(data?.features)?data.features:[];
-     const feature=features.find(item=>String(item?.properties?.country||'').toLowerCase().includes('philippines'));
-     if(feature?.geometry?.coordinates?.length>=2){destination={lon:Number(feature.geometry.coordinates[0]),lat:Number(feature.geometry.coordinates[1])};geocoderUsed='Photon';}
-    }
-   }catch(error){console.error('Photon address lookup failed',error);}
+   // Google Maps Demo Key supports Geocoding API v4 and Routes Compute Routes for prototyping.
+   if(apiKey){
+    try{
+     const geo=await fetch('https://geocode.googleapis.com/v4/geocode/address/'+encodeURIComponent(query)+'?regionCode=PH&languageCode=en',{headers:{'X-Goog-Api-Key':apiKey,'Accept':'application/json'},signal:AbortSignal.timeout(12000)});
+     const data=await geo.json();
+     const loc=data?.results?.[0]?.location;
+     if(geo.ok&&Number.isFinite(Number(loc?.latitude))&&Number.isFinite(Number(loc?.longitude))){
+      destination={lat:Number(loc.latitude),lon:Number(loc.longitude)};geocoderUsed='Google Maps';
+     }else console.error('Google Geocoding returned no usable result',geo.status,data?.error?.message||'No match');
+    }catch(error){console.error('Google Geocoding request failed',error);}
+   }
+   // Keep the existing public geocoders as a no-cost fallback while the demo key is being tested.
    if(!destination){
     try{
-     const geo=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&countrycodes=ph&addressdetails=1&q='+encodeURIComponent(query),{headers:{'User-Agent':'PawsAndBrewDelivery/1.1 (customer delivery distance lookup)','Accept':'application/json'},signal:AbortSignal.timeout(12000)});
+     const photon=await fetch('https://photon.komoot.io/api/?limit=10&lang=en&q='+encodeURIComponent(query),{headers:{'Accept':'application/json'},signal:AbortSignal.timeout(12000)});
+     if(photon.ok){
+      const data=await photon.json(),features=Array.isArray(data?.features)?data.features:[];
+      const feature=features.find(item=>String(item?.properties?.country||'').toLowerCase().includes('philippines'));
+      if(feature?.geometry?.coordinates?.length>=2){destination={lon:Number(feature.geometry.coordinates[0]),lat:Number(feature.geometry.coordinates[1])};geocoderUsed='Photon';}
+     }
+    }catch(error){console.error('Photon address lookup failed',error);}
+   }
+   if(!destination){
+    try{
+     const geo=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&countrycodes=ph&addressdetails=1&q='+encodeURIComponent(query),{headers:{'User-Agent':'PawsAndBrewDelivery/1.2 (customer delivery distance lookup)','Accept':'application/json'},signal:AbortSignal.timeout(12000)});
      if(geo.ok){
-      const matches=await geo.json();
-      const match=Array.isArray(matches)?matches.find(item=>Number.isFinite(Number(item?.lon))&&Number.isFinite(Number(item?.lat))):null;
+      const matches=await geo.json(),match=Array.isArray(matches)?matches.find(item=>Number.isFinite(Number(item?.lon))&&Number.isFinite(Number(item?.lat))):null;
       if(match){destination={lon:Number(match.lon),lat:Number(match.lat)};geocoderUsed='Nominatim';}
      }
     }catch(error){console.error('Nominatim address lookup failed',error);}
    }
    if(!destination)return fail('We could not find this address on the map. Please include the barangay and city or municipality, then try again.',422);
-   const coordinates='121.054880,14.374373;'+destination.lon+','+destination.lat;
-   const routeUrls=[
-    'https://router.project-osrm.org/route/v1/driving/'+coordinates+'?overview=false&steps=false',
-    'https://routing.openstreetmap.de/routed-car/route/v1/driving/'+coordinates+'?overview=false&steps=false'
-   ];
    let meters=null,routeService='';
-   for(const routeUrl of routeUrls){
+   if(apiKey){
     try{
-     const route=await fetch(routeUrl,{headers:{'Accept':'application/json'},signal:AbortSignal.timeout(15000)});
-     if(!route.ok)continue;
-     const data=await route.json(),candidate=Number(data?.routes?.[0]?.distance);
-     if(Number.isFinite(candidate)&&candidate>0){meters=candidate;routeService=routeUrl.includes('routing.openstreetmap.de')?'OpenStreetMap routing':'OSRM';break;}
-    }catch(error){console.error('Driving route lookup failed',error);}
+     const route=await fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':apiKey,'X-Goog-FieldMask':'routes.distanceMeters,routes.duration'},body:JSON.stringify({
+      origin:{location:{latLng:{latitude:14.374373,longitude:121.054880}}},
+      destination:{location:{latLng:{latitude:destination.lat,longitude:destination.lon}}},
+      travelMode:'DRIVE',routingPreference:'TRAFFIC_UNAWARE',computeAlternativeRoutes:false,languageCode:'en',units:'METRIC'
+     }),signal:AbortSignal.timeout(15000)});
+     const data=await route.json(),candidate=Number(data?.routes?.[0]?.distanceMeters);
+     if(route.ok&&Number.isFinite(candidate)&&candidate>0){meters=candidate;routeService='Google Maps Routes';}
+     else console.error('Google Routes returned no usable route',route.status,data?.error?.message||'No route');
+    }catch(error){console.error('Google Routes request failed',error);}
    }
-   if(meters===null)return fail('We found the address, but the driving-route services are temporarily unavailable. Please try again shortly.',502);
+   // Backup routing providers keep checkout usable if the demo quota or Google service is unavailable.
+   if(meters===null){
+    const coordinates='121.054880,14.374373;'+destination.lon+','+destination.lat;
+    const routeUrls=[
+     'https://router.project-osrm.org/route/v1/driving/'+coordinates+'?overview=false&steps=false',
+     'https://routing.openstreetmap.de/routed-car/route/v1/driving/'+coordinates+'?overview=false&steps=false'
+    ];
+    for(const routeUrl of routeUrls){
+     try{
+      const route=await fetch(routeUrl,{headers:{'Accept':'application/json'},signal:AbortSignal.timeout(15000)});
+      if(!route.ok)continue;
+      const data=await route.json(),candidate=Number(data?.routes?.[0]?.distance);
+      if(Number.isFinite(candidate)&&candidate>0){meters=candidate;routeService=routeUrl.includes('routing.openstreetmap.de')?'OpenStreetMap routing':'OSRM';break;}
+     }catch(error){console.error('Backup driving route lookup failed',error);}
+    }
+   }
+   if(meters===null)return fail('We found the address, but driving-route services are temporarily unavailable. Please try again shortly or submit for a manual delivery quote.',502);
    const km=meters/1000;
    let fee=0,zone='within_1km';
    if(km>4){zone='beyond_4km';}
