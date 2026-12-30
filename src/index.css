@@ -520,3 +520,11 @@ footer small { color: #c9b9a4; margin-top: 12px; }
 .delivery-distance-result{display:grid;gap:6px;padding:13px 14px;border:1px solid #cfe3d3;border-radius:12px;background:#edf6ee;color:#245b40;font-size:13px;line-height:1.5}
 .delivery-distance-result span{font-weight:700}
 .delivery-distance-result small{color:#607c68;font-size:11px}
+
+/* Keep the manual delivery quote alert bold red in checkout */
+.order-modal .delivery-quote.delivery-manual-alert {
+  color: #a3261c !important;
+  font-weight: 800 !important;
+  background: #fff0ed;
+  border: 1px solid #e9aaa2;
+}
