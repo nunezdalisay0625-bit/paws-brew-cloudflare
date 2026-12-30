@@ -398,7 +398,6 @@ function App() {
         total: orderTotal,
         deliveryDistanceKm,
         deliveryZone,
-        deliveryFee,
       });
       const savedOrderId = String(response.data?.orderId ?? '');
       const savedOrderReference = String(response.data?.orderReference ?? '');
