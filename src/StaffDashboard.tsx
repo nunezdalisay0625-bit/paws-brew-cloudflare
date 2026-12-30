@@ -251,8 +251,6 @@ export default function StaffDashboard() {
   const [reservationFilter, setReservationFilter] = useState('all');
   const [reservationReportStatus, setReservationReportStatus] = useState('all');
   const [reservationTypeFilter, setReservationTypeFilter] = useState('all');
-  const [reservationForm, setReservationForm] = useState({ requestType: 'coffee_bar', name: '', phone: '', date: '', time: '', guests: '1', location: '', details: '' });
-  const [reservationCreateBusy, setReservationCreateBusy] = useState(false);
   const [busy, setBusy] = useState('');
   const [paymentBusy, setPaymentBusy] = useState('');
   const [deliveryFeeDrafts, setDeliveryFeeDrafts] = useState<Record<string, string>>({});
@@ -642,27 +640,6 @@ export default function StaffDashboard() {
       setMsg('Could not mark payment as received. Check the order and try again.');
     } finally {
       setPaymentBusy('');
-    }
-  }
-
-  async function createReservationRecord(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setReservationCreateBusy(true);
-    setMsg('');
-    try {
-      await api.post('/api/staff/reservations', {
-        ...reservationForm,
-        guests: Number(reservationForm.guests),
-      });
-      setReservationForm({ requestType: 'coffee_bar', name: '', phone: '', date: '', time: '', guests: '1', location: '', details: '' });
-      setReservationFilter('all');
-      setReservationTypeFilter('all');
-      setMsg('Service request record added successfully.');
-      await load();
-    } catch (error) {
-      setMsg(error instanceof Error ? error.message : 'Could not save the service request record.');
-    } finally {
-      setReservationCreateBusy(false);
     }
   }
 
