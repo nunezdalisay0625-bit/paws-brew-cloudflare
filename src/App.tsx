@@ -637,13 +637,11 @@ function App() {
                         <>
                           <label>Complete delivery address<input required value={orderForm.address} onChange={e => { setOrderForm({ ...orderForm, address: e.target.value }); resetDeliveryQuote(); }} placeholder="House number, street, subdivision, barangay, landmark" /></label>
                           <button className="distance-check-btn" type="button" onClick={calculateDeliveryFee} disabled={distanceBusy || !orderForm.address.trim()}>{distanceBusy ? 'Calculating road distance…' : 'Calculate delivery fee'}</button>
-                          {distanceError && <p className="form-error">{distanceError} You can still submit your order. Our staff will check the route and confirm the delivery fee with you before payment.</p>}
+                          {distanceError && <p className="form-error">{distanceError}</p>}
                           {deliveryDistanceKm !== null && <div className="delivery-distance-result"><b>Estimated driving distance: {deliveryDistanceKm.toFixed(2)} km</b>{deliveryDistanceKm > 4 ? <span>Beyond 4 km — delivery through Lalamove or Grab. The third-party rider fee will be quoted separately by our team.</span> : <span>Estimated delivery fee: {deliveryFeeQuote === 0 ? 'FREE' : '₱' + deliveryFeeQuote}</span>}<small>{deliveryQuoteNote || 'Based on the road route found for your address. Please check that the address details are correct.'}</small></div>}
-                          <p className="delivery-quote">Road distance is measured from Paws & Brew using OpenStreetMap address lookup and driving routes. Up to 1 km · Free; over 1–2 km · ₱75; over 2–3 km · ₱85; over 3–4 km · ₱95. Beyond 4 km · Lalamove or Grab, quoted separately.</p>
                         </>
                       )}
                       <label>Order notes (optional)<textarea rows={2} value={orderForm.notes} onChange={e => setOrderForm({ ...orderForm, notes: e.target.value })} placeholder="Special instructions or preferences" /></label>
-                      {orderForm.method === 'Delivery' && deliveryDistanceKm === null && <p className="delivery-quote">If the address cannot be located automatically, submit your order anyway. Paws & Brew staff will manually check the nearest map pin and confirm the delivery fee with you before payment.</p>}
                       <div className="order-totals">
                         <div><span>Subtotal</span><b>₱{subtotal}</b></div>
                         <div><span>Road distance</span><b>{deliveryDistanceKm === null ? 'Calculate first' : deliveryDistanceKm.toFixed(2) + ' km'}</b></div>
@@ -652,7 +650,7 @@ function App() {
                       </div>
                       <p className="confirmation-note">This is an order request, not a confirmed order. Our team will check availability and your delivery distance, confirm the delivery charge and final total, then send the GCash QR code. Please pay only after the final amount is confirmed.</p>
                       {orderError && <p className="form-error">{orderError} <a href={FACEBOOK} target="_blank" rel="noreferrer">Message us</a></p>}
-                      <button className="primary-btn submit-btn" disabled={orderSending || deliveryDistanceKm === null}>{orderSending ? 'Submitting order…' : 'Submit order request'} <ArrowRight size={18} /></button>
+                      <button className="primary-btn submit-btn" disabled={orderSending}>{orderSending ? 'Submitting order…' : 'Submit order request'} <ArrowRight size={18} /></button>
                     </form>
                   </>
                 )}
