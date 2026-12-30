@@ -295,6 +295,7 @@ function App() {
   const [deliveryDistanceKm, setDeliveryDistanceKm] = useState<number | null>(null);
   const [deliveryFeeQuote, setDeliveryFeeQuote] = useState<number | null>(null);
   const [deliveryZone, setDeliveryZone] = useState('');
+  const [deliveryQuoteNote, setDeliveryQuoteNote] = useState('');
   const [orderConfirmation, setOrderConfirmation] = useState<{
     orderReference: string; name: string; phone: string; method: string;
     address: string; notes: string; items: { name: string; price: number; quantity: number }[];
@@ -325,6 +326,7 @@ function App() {
     setDeliveryDistanceKm(null);
     setDeliveryFeeQuote(null);
     setDeliveryZone('');
+    setDeliveryQuoteNote('');
     setDistanceError('');
   }
 
@@ -342,12 +344,14 @@ function App() {
       const km = Number(quoteResponse.data?.distanceKm);
       const fee = Number(quoteResponse.data?.deliveryFee);
       const zone = String(quoteResponse.data?.deliveryZone || '');
+      const quoteNote = String(quoteResponse.data?.quoteNote || '');
       if (!Number.isFinite(km) || !Number.isFinite(fee) || !zone) {
         throw new Error('The delivery quote could not be verified. Please try again or message us.');
       }
       setDeliveryDistanceKm(km);
       setDeliveryFeeQuote(fee);
       setDeliveryZone(zone);
+      setDeliveryQuoteNote(quoteNote);
     } catch (error) {
       setDistanceError(error instanceof Error ? error.message : 'Could not calculate the delivery distance.');
     } finally {
@@ -632,7 +636,7 @@ function App() {
                           <label>Complete delivery address<input required value={orderForm.address} onChange={e => { setOrderForm({ ...orderForm, address: e.target.value }); resetDeliveryQuote(); }} placeholder="House number, street, subdivision, barangay, landmark" /></label>
                           <button className="distance-check-btn" type="button" onClick={calculateDeliveryFee} disabled={distanceBusy || !orderForm.address.trim()}>{distanceBusy ? 'Calculating road distance…' : 'Calculate delivery fee'}</button>
                           {distanceError && <p className="form-error">{distanceError}</p>}
-                          {deliveryDistanceKm !== null && <div className="delivery-distance-result"><b>Estimated driving distance: {deliveryDistanceKm.toFixed(2)} km</b>{deliveryDistanceKm > 4 ? <span>Beyond 4 km — delivery through Lalamove or Grab. The third-party rider fee will be quoted separately by our team.</span> : <span>Estimated delivery fee: {deliveryFeeQuote === 0 ? 'FREE' : '₱' + deliveryFeeQuote}</span>}<small>Based on the road route found for your address. Please check that the address details are correct.</small></div>}
+                          {deliveryDistanceKm !== null && <div className="delivery-distance-result"><b>Estimated driving distance: {deliveryDistanceKm.toFixed(2)} km</b>{deliveryDistanceKm > 4 ? <span>Beyond 4 km — delivery through Lalamove or Grab. The third-party rider fee will be quoted separately by our team.</span> : <span>Estimated delivery fee: {deliveryFeeQuote === 0 ? 'FREE' : '₱' + deliveryFeeQuote}</span>}<small>{deliveryQuoteNote || 'Based on the road route found for your address. Please check that the address details are correct.'}</small></div>}
                           <p className="delivery-quote">Road distance is measured from Paws & Brew using OpenStreetMap address lookup and driving routes. Up to 1 km · Free; over 1–2 km · ₱75; over 2–3 km · ₱85; over 3–4 km · ₱95. Beyond 4 km · Lalamove or Grab, quoted separately.</p>
                         </>
                       )}
