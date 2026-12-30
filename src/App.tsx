@@ -515,7 +515,7 @@ function App() {
             <Truck />
             <div>
               <b>Delivery arrangements</b>
-              <p>Delivery fees are based on distance from Camella Milan: up to 1 km · Free; 1.2–2 km · ₱75; 2.1–4 km · ₱150. Beyond 4 km · third-party rider (quoted separately). We’ll confirm your exact delivery fee and total before payment.</p>
+              <p>Delivery fees are based on distance from Camella Milan: up to 1 km · Free; 1.1–2 km · ₱75; 2.1–3 km · ₱85; 3.1–4 km · ₱95. Beyond 4 km · third-party delivery via Lalamove or Grab (quoted separately). We’ll confirm your exact delivery fee and total before payment.</p>
             </div>
           </div>
           <div className="visit-card">
@@ -589,7 +589,7 @@ function App() {
                       {orderForm.method === 'Delivery' && (
                         <>
                           <label>Complete delivery address<input required value={orderForm.address} onChange={e => setOrderForm({ ...orderForm, address: e.target.value })} placeholder="House number, street, subdivision, barangay, landmark" /></label>
-                          <p className="delivery-quote">Please provide your complete address. Delivery fees are based on distance from Camella Milan: up to 1 km is free; 1.2–2 km is ₱75; 2.1–4 km is ₱150; beyond 4 km requires a third-party rider and a separate quote. We’ll confirm your fee before payment.</p>
+                          <p className="delivery-quote">Please provide your complete address. Delivery fees are based on distance from Camella Milan: up to 1 km is free; 1.1–2 km is ₱75; 2.1–3 km is ₱85; 3.1–4 km is ₱95; beyond 4 km requires third-party delivery through Lalamove or Grab, with the rider fee quoted separately. We’ll confirm your fee before payment.</p>
                         </>
                       )}
                       <label>Order notes (optional)<textarea rows={2} value={orderForm.notes} onChange={e => setOrderForm({ ...orderForm, notes: e.target.value })} placeholder="Special instructions or preferences" /></label>
