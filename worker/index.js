@@ -209,7 +209,37 @@ export default {
     return json({ok:true,reward:{id:rewardId,prizeName:chosen.prize_name,createdAt:created},card:{stamps:fresh.stamps,scratchBalance:fresh.scratch_balance}});
    }
 
-   if(path==='/api/orders'&&method==='POST'){
+   if(path==='/api/delivery/quote'&&method==='POST'){
+   const input=await body(request)||{},address=String(input.address||'').trim();
+   if(address.length<8||address.length>500)return fail('Please enter a complete delivery address.',400);
+   const query=encodeURIComponent(address+', Philippines');
+   let destination=null;
+   try{
+    const geo=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=ph&q='+query,{headers:{'User-Agent':'PawsAndBrewDelivery/1.0 (customer delivery distance lookup)','Accept':'application/json'},signal:AbortSignal.timeout(12000)});
+    if(geo.ok){const matches=await geo.json();if(Array.isArray(matches)&&matches.length)destination=matches[0];}
+   }catch(error){console.error('Nominatim lookup failed',error);}
+   if(!destination){
+    try{
+     const photon=await fetch('https://photon.komoot.io/api/?limit=5&q='+query,{headers:{'Accept':'application/json'},signal:AbortSignal.timeout(12000)});
+     if(photon.ok){const data=await photon.json();const feature=data?.features?.find(item=>String(item?.properties?.country||'').toLowerCase().includes('philippines'))||data?.features?.[0];if(feature?.geometry?.coordinates?.length>=2)destination={lon:feature.geometry.coordinates[0],lat:feature.geometry.coordinates[1]};}
+    }catch(error){console.error('Photon lookup failed',error);}
+   }
+   if(!destination)return fail('We could not locate that address. Please include the barangay, subdivision, street, and a nearby landmark, or contact us for a manual delivery quote.',422);
+   try{
+    const route=await fetch('https://router.project-osrm.org/route/v1/driving/121.0548594,14.3743124;'+destination.lon+','+destination.lat+'?overview=false&steps=false',{signal:AbortSignal.timeout(15000)});
+    if(!route.ok)return fail('The driving-route service is temporarily unavailable. Please try again later.',502);
+    const data=await route.json(),meters=Number(data?.routes?.[0]?.distance);
+    if(!Number.isFinite(meters)||meters<=0)return fail('We could not calculate a driving route to that address. Please contact us for a manual quote.',422);
+    const km=meters/1000;
+    let fee=0,zone='within_1km';
+    if(km>4){zone='beyond_4km';}
+    else if(km>3){zone='from_3_1_to_4km';fee=95;}
+    else if(km>2){zone='from_2_1_to_3km';fee=85;}
+    else if(km>1){zone='from_1_2_to_2km';fee=75;}
+    return json({ok:true,distanceKm:km,deliveryFee:fee,deliveryZone:zone});
+   }catch(error){console.error('OSRM route lookup failed',error);return fail('The driving-route service could not be reached. Please try again later.',502);}
+  }
+  if(path==='/api/orders'&&method==='POST'){
    if(!env.DB)return fail('Online ordering is temporarily unavailable because the Pages D1 database binding DB is not configured.',503);
    const input=await body(request);if(!input)return fail('Invalid order request.');
    const name=String(input.name||'').trim(),phone=normPhone(input.phone),methodChoice='Delivery';
