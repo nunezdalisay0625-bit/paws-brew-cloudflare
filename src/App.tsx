@@ -338,40 +338,13 @@ function App() {
     setDistanceError('');
     resetDeliveryQuote();
     try {
-      const query = encodeURIComponent(address + ', Philippines');
-      let destination: any = null;
-      const geoResponse = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=ph&q=' + query);
-      if (geoResponse.ok) {
-        const matches = await geoResponse.json();
-        if (Array.isArray(matches) && matches.length) destination = matches[0];
+      const quoteResponse = await api.post('/api/delivery/quote', { address });
+      const km = Number(quoteResponse.data?.distanceKm);
+      const fee = Number(quoteResponse.data?.deliveryFee);
+      const zone = String(quoteResponse.data?.deliveryZone || '');
+      if (!Number.isFinite(km) || !Number.isFinite(fee) || !zone) {
+        throw new Error('The delivery quote could not be verified. Please try again or message us.');
       }
-      if (!destination) {
-        const photonResponse = await fetch('https://photon.komoot.io/api/?limit=5&q=' + query);
-        if (photonResponse.ok) {
-          const photonData = await photonResponse.json();
-          const feature = photonData?.features?.find((item: any) => {
-            const country = String(item?.properties?.country ?? '').toLowerCase();
-            return country.includes('philippines');
-          }) ?? photonData?.features?.[0];
-          if (feature?.geometry?.coordinates?.length >= 2) {
-            destination = { lon: feature.geometry.coordinates[0], lat: feature.geometry.coordinates[1] };
-          }
-        }
-      }
-      if (!destination) throw new Error('We could not locate that address using either map search. Please add the barangay, subdivision, street, and a nearby landmark, or message us for a manual delivery quote.');
-      const routeUrl = 'https://router.project-osrm.org/route/v1/driving/121.0548594,14.3743124;' + destination.lon + ',' + destination.lat + '?overview=false&steps=false';
-      const routeResponse = await fetch(routeUrl);
-      if (!routeResponse.ok) throw new Error('Road-distance service is temporarily unavailable. Please try again.');
-      const routeData = await routeResponse.json();
-      const meters = Number(routeData?.routes?.[0]?.distance);
-      if (!Number.isFinite(meters) || meters <= 0) throw new Error('We could not calculate a driving route to that address. Please check the address or message us.');
-      const km = meters / 1000;
-      let fee = 0;
-      let zone = 'within_1km';
-      if (km > 4) { zone = 'beyond_4km'; fee = 0; }
-      else if (km > 3) { zone = 'from_3_1_to_4km'; fee = 95; }
-      else if (km > 2) { zone = 'from_2_1_to_3km'; fee = 85; }
-      else if (km > 1) { zone = 'from_1_2_to_2km'; fee = 75; }
       setDeliveryDistanceKm(km);
       setDeliveryFeeQuote(fee);
       setDeliveryZone(zone);
