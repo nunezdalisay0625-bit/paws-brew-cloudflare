@@ -213,7 +213,10 @@ export default {
    const input=await body(request)||{},address=String(input.address||'').trim();
    if(address.length<8||address.length>500)return fail('Please enter a complete delivery address, including barangay and city or municipality.',400);
    const apiKey=env.GOOGLE_MAPS_API_KEY;
-   const query=address+', Philippines';
+   // Camella Milan is the kitchen's own subdivision. Add its locality explicitly
+   // when customers enter an internal street/lot without the city and province.
+   const isCamellaMilan=/camella\\s+milan/i.test(address);
+   const query=isCamellaMilan?address+', Camella Milan, San Pedro, Laguna, Philippines':address+', Philippines';
    let destination=null,geocoderUsed='';
    // Google Maps Demo Key supports Geocoding API v4 and Routes Compute Routes for prototyping.
    if(apiKey){
